@@ -34,6 +34,22 @@ http://127.0.0.1:8788/v1/chat/completions
 
 ## 快速开始
 
+### ⭐ 小白路径：一键上手（30 秒起步）
+
+**前提**：已装 Python 3.10+（勾选 Add to PATH）。没装去 [python.org/downloads](https://www.python.org/downloads/) 装一下。
+
+```
+① 双击「一键上手.bat」   ← 自动探测 Python，拉引导向导
+② 选一个免费厂商编号     ← 内置 6 家：智谱/商汤/硅基/千帆/NVIDIA/Z.ai
+③ 粘回 Key             ← 向导自动验证 → 写进 models.json（自动补中继条目）
+④ 起中继守护            ← 哨兵→看门狗→路由，约 30 秒 /health 200
+⑤ 重启 WorkBuddy，聊天模型下拉选「自愈中继(8788·全模型兜底)」
+```
+
+全程一条交互流，不用手抄任何路径或 JSON。想再加厂商，再双击一次即可。
+
+### 进阶路径：手动 5 步
+
 1. **部署**：技能里 `scripts/` 6 个 .py + 2 个 .bat 放同一目录
 2. **申请 key**：看 `onboarding/PROVIDERS.md`，注册 1 个或多个免费厂商（可选）
 3. **配置池**：复制 `templates/models.template.json` 为 `~/.workbuddy/models.json` 并合并你的模型，或跑 `onboarding/key_setup.py` 交互式添加
@@ -41,6 +57,8 @@ http://127.0.0.1:8788/v1/chat/completions
 5. **注册自启**（推荐）：双击 `安装第二层哨兵计划任务.bat`
 
 然后在 WorkBuddy 聊天模型下拉框选「自愈中继(8788·全模型兜底)」。
+
+> 💡 **日常更新**：双击 `一键更新.bat`（或让 AI 跑 `python onboarding/intake.py`），自动扫描当下可用免费模型并接入路由，无需手动维护。
 
 ## 诚实的限制声明
 

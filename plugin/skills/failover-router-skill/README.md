@@ -21,13 +21,52 @@ http://127.0.0.1:8788/v1/chat/completions
 
 ## 快速开始
 
-1. **部署**：把 `scripts/` 里 6 个 .py + 2 个 .bat 放同一目录
-2. **申请 key**：看 `onboarding/PROVIDERS.md`，注册 1 个或多个免费厂商
-3. **配置池**：复制 `templates/models.template.json` 为 `~/.workbuddy/models.json` 并合并你的模型（或跑 `onboarding/key_setup.py` 交互式添加）
-4. **启动**：双击 `启动中继守护.bat`，30 秒后访问 `http://127.0.0.1:8788/health` 应返回 JSON
-5. **注册自启**（推荐）：双击 `安装第二层哨兵计划任务.bat`
+### ⭐ 小白路径：一键上手（30 秒起步）
+
+**前提**：已装 Python 3.10+（勾选 Add to PATH）。没装去 [python.org/downloads](https://www.python.org/downloads/) 装一下。
+
+```
+① 双击「一键上手.bat」   ← 自动探测 Python，拉引导向导
+② 选一个免费厂商编号     ← 内置 6 家：智谱/商汤/硅基/千帆/NVIDIA/Z.ai
+③ 粘回 Key             ← 向导自动验证 → 写进 models.json（自动补中继条目）
+④ 起中继守护            ← 哨兵→看门狗→路由，约 30 秒 /health 200
+⑤ 重启 WorkBuddy，聊天模型下拉选「自愈中继(8788·全模型兜底)」
+```
+
+全程一条交互流，不用手抄任何路径或 JSON。想再加厂商，再双击一次即可。
+- 查环境现状（不写配置）：`python onboarding/setup_wizard.py --check`
+
+### 🔧 进阶：手动 5 步（已有配置 / 想逐步骤细控）
+1. 部署：`scripts/` 里 6 个 .py + 2 个 .bat 放同一目录
+2. 申请 key：`onboarding/PROVIDERS.md`，注册 1 或多个免费厂商
+3. 配置池：`templates/models.template.json` → `~/.workbuddy/models.json`（已有则合并勿覆盖）
+4. 启动：双击 `启动中继守护.bat`，30 秒后访问 `http://127.0.0.1:8788/health`
+5. 自启（推荐）：双击 `安装第二层哨兵计划任务.bat`
 
 然后，在 WorkBuddy 聊天模型下拉框选「自愈中继(8788·全模型兜底)」即可。
+
+## 在 WorkBuddy 里使用（说清楚版）
+
+装好之后，WorkBuddy 靠**触发词**自动加载本 skill。你不需要知道文件在哪，只要说对场景就触发。
+
+| 场景 | 怎么说 | 发生什么 |
+|------|--------|---------|
+| 触发即扫描 | 「自动跟进免费模型」「免费使用智能体」 | 自动加载本 skill → 先跑 `onboarding/auto_intake.py` 扫描接入 → 缺 key 给申请指引、不阻塞 → 既有池照常服务 8788 |
+| 手动扫一次 | 「跑一下模型扫描接入」 | 同上，`--dry-run` 可先只看不动 |
+| 体检 | 「查一下 8788 健康」 | 走 `/health` + `scripts/probe_tier_health.py` |
+| 验证已加载 | `/skills` 面板搜 `failover-router-skill` | 显示已加载 |
+
+**日常循环就一句话**：说触发词 → 自动扫描 → 池子滚动更新 → 聊天模型继续指 8788。免费模型生态里"谁挂了谁复活"对你完全无感。
+
+### 安装的 3 条路（按门槛从低到高）
+
+| 路径 | 操作 | 适合 |
+|------|------|------|
+| **A 插件安装（目标态）** | `plugin/` 子目录就是一个**完整 WorkBuddy 插件包**。把它放到 `~/.workbuddy/plugins/marketplaces/workbuddy-plugins-local/` 下，WorkBuddy 插件市场即识别；或经插件分享机制一键装 | 小白，零门槛 |
+| **B 手动 clone** | `git clone` 本仓库 → 把整个目录（不含 `.git`、`plugin/`）拷到 `~/.workbuddy/skills/failover-router-skill/`（必须含大写 `SKILL.md`）→ 重启会话 | 技术型，今天能用 |
+| **C 纯手动** | 照上方「快速开始」5 步：部署脚本 → 申请 key → 配 `~/.workbuddy/models.json` → 双击 `启动中继守护.bat` → 下拉框选「自愈中继(8788·全模型兜底)」 | 不依赖 AI 引导的纯手动党 |
+
+> 📌 **结构红线**：WorkBuddy 只认「`<技能目录>/SKILL.md`」这种结构，文件名必须大写 `SKILL.md`。放错位置（如把文件直接丢 `skills/` 根而不建子目录）WorkBuddy 不识别。
 
 ## 三层守护
 
