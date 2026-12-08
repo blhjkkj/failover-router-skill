@@ -7,41 +7,42 @@ description: 中文说明：自愈中继聚合网关——把 30+ 免费大模�
 
 > 🚀 **一句话**：把一堆"随时可能 429/下线/欠费"的免费模型，变成**一个看起来永远稳定的模型**。调用方永远只面对 `http://127.0.0.1:8788`，故障自动切换，全程无感。
 >
-> 🔄 **调用即扫描**：每次使用本 skill，先自动跑 `onboarding/auto_intake.py` 扫描当下可用模型并接入；无 key 的厂商给申请指引，不申请则按既有模型照常工作（详见「调用即扫描」节）。
+> 🔄 **接入即用**：每次使用本 skill，AI 只需跑 `python onboarding/intake.py` 一条命令——已配置就扫描接入最新免费模型，未配置就引导申请 key 并起服务；无 key 不阻塞，按既有模型照常工作（详见「接入即用」节）。
 
 ---
 
-## ⚡ 调用即扫描（触发契约）
+## ⚡ 接入即用（触发契约）
 
-**用户只要触发本 skill（在 WorkBuddy 对话里提到"免费使用智能体/自动跟进免费模型/自愈中继"等），第一步总是自动扫描接入**，流程如下：
+**用户只要触发本 skill（在 WorkBuddy 对话里提到"免费使用智能体/自动跟进免费模型/自愈中继"等），AI 执行 `python onboarding/intake.py` 即可，它会自动判断走哪条路**：
 
 ```
-触发 skill
+触发 skill → 跑 python onboarding/intake.py
    │
-   ▼
-[1] 跑 python onboarding/auto_intake.py   ← 自动扫描
-   │      ├─ 读 models.json，识别已有 key 的厂商
-   │      ├─ 有 key → 拉目录 → 过滤 chat 类 → 去重 → 串行实测 → 只接入实测 200 且不在排除名单的
-   │      ├─ 无 key → 打印申请指引（onboarding/PROVIDERS.md 对应章节）
-   │      └─ 目录故障/整线欠费 → 记日志跳过（不崩）
-   ▼
-[2] 无论接没接到新模型 → 确保既有模型池可用（中继照常服务 127.0.0.1:8788）
+   ├─ 已配置（有可用 key + 有中继条目）？
+   │      ├─ 是 → ① 确保 router 在线  ② 扫描接入当下可用新模型（写入即被 mtime 热重载）
+   │      └─ 否 → 自动进 setup_wizard：引导申请 key → 写配置 → 起服务 → 首次扫描
    │
-   ▼
-[3] 用户不申请 key → 按既有模型开始工作（不阻塞、不卡死）
+   ├─ 扫描逻辑（auto_intake）：读 models.json → 有 key 拉目录 → 过滤 chat 类 → 去重
+   │      → 串行实测 → 只接入实测 200 且不在排除名单的；无 key 打印申请指引
+   │
+   └─ 无论如何 → 中继 127.0.0.1:8788 可用，模型池更新至当下状态（不阻塞、不卡死）
 ```
 
 **关键设计（为什么这样写）**：
-- **不阻塞**：缺 key 的厂商只给指引，绝不挡住用户用已有模型。
+- **一条命令**：`intake.py` 编排「体检→起服务→扫描」，AI 不用记多个脚本；首次/已配置自动分流。
+- **不阻塞**：缺 key 只给申请指引，绝不挡住用户用已有模型；不申请则按既有模型工作。
 - **只接对的**：实测 200 ≠ 能进池。`EXCLUDE_PATTERNS` 内置排除名单（hy-mt2 复读元凶 / riva-translate 翻译 / safety-guard 非对话 / kimi-k3.1-pro 不稳定），命中即拒——否则会主动给中继埋雷。
 - **复用 key**：不重复要用户申请，直接读 models.json 里该厂商已有条目。
+- **即时生效**：新接入模型写回 models.json，router 的 `load_models()` 按 mtime 热重载，下一次请求就用上，无需重启。
 
 **常用命令**：
 ```
-python onboarding/auto_intake.py              # 扫描+实测+接入（自动写回）
-python onboarding/auto_intake.py --dry-run     # 只扫描/实测/汇报，不写回
-python onboarding/auto_intake.py --list        # 只看当前厂商分布
-python onboarding/auto_intake.py --no-test     # 按目录接入（跳过实测，慎用）
+python onboarding/intake.py                # ⭐ 全流程：体检→起服务→扫描接入（AI 首选）
+python onboarding/intake.py --check         # 只体检报告，不写不改（安全）
+python onboarding/intake.py --skip-wizard   # 已配置路径下跳过交互引导（纯自动）
+python onboarding/auto_intake.py            # 只扫描接入（不引导/不起服务，已配置时用）
+python onboarding/auto_intake.py --dry-run   # 只扫描/汇报，不写回
+python onboarding/auto_intake.py --list      # 只看当前厂商分布
 ```
 
 ---
@@ -94,28 +95,45 @@ L4 failover_router.py → 实际对外服务 :8788
 
 ---
 
-## 🚀 快速开始（5 步）
+## 🚀 快速开始
 
-### 第 1 步：部署脚本
-把 `scripts/` 里的 6 个 .py 放到一个目录（例如 `C:\failover-router\`），两个 .bat 也放同目录。
+### ⭐ 小白路径：一键上手（推荐，30 秒起步）
 
-### 第 2 步：申请厂商 API Key
-打开 `onboarding/PROVIDERS.md`，按指引注册 1 个或多个免费模型厂商，拿到 API Key。
-> 每个厂商的 key 都是独立的；多注册几个，故障切换的底气越足。
+**前提**：已装 Python 3.10+（勾选 Add to PATH）。没装就去 [python.org/downloads](https://www.python.org/downloads/) 装一下。
 
-### 第 3 步：配置模型池
-把 `templates/models.template.json` 复制为 `~/.workbuddy/models.json`（若已存在则**合并**，不要覆盖）：
-1. 保留 `failover-router` 中继条目（`apiKey: "local"` 无需改）
-2. 把你申请到的每个免费模型加成一个条目（`id` 必须是**真实模型名**，`apiKey` 填你的 key）
-3. 🔴 三个 `models.json` 并存，改错文件=白干：桌面端读 `C:\Users\<你>\.workbuddy\models.json`（顶层是**数组**）；CLI 读 `C:\Users\<你>\.codebuddy\models.json`（顶层是 `{"models":[...]}`）
+```
+① 双击「一键上手.bat」
+     │  自动探测 Python + 体检环境（--check）
+     │  └─ 没 Python → 给安装指引，装好重跑即可
+     ▼
+② 选一个免费厂商编号（内置 6 家：智谱/商汤/硅基/千帆/NVIDIA/Z.ai）
+     │  向导直接打印注册地址 + 申请要点 + 默认模型名
+     ▼
+③ 去网页注册、粘回 Key
+     │  向导自动：打一次 API 验证 → 无效则让你重试/换家（最多 3 次，不重跑）
+     │  有效/429 → 自动写进 models.json（含中继条目，自动补，保留原格式）
+     ▼
+④ 起中继守护（哨兵→看门狗→路由，约 30 秒 /health 200）
+     ▼
+⑤ 重启 WorkBuddy，聊天模型下拉选「自愈中继(8788·全模型兜底)」
+```
 
-### 第 4 步：启动中继
-双击 `启动中继守护.bat`（拉起哨兵+看门狗，级联拉起路由）。约 30 秒后访问 `http://127.0.0.1:8788/health` 应返回 JSON。
+全程**一条交互流**：选厂商 → 粘 Key → 自动测试+写配置+起中继，不用手抄任何路径或 JSON。
+- 想再加厂商提高切换底气：再双击一次「一键上手.bat」即可。
+- 想查环境现状（不写配置、不起服务）：`python onboarding/setup_wizard.py --check`。
 
-### 第 5 步：注册自启（可选，推荐）
-双击 `安装第二层哨兵计划任务.bat`，注册 `RouterSentryBootstrap` 计划任务（每 3 分钟自检）。此后即使进程被杀，3 分钟内自动恢复。
+### 可选：注册开机自启（3 分钟自愈）
+双击「安装第二层哨兵计划任务.bat」→ 注册 `RouterSentryBootstrap` 计划任务。此后进程被杀，3 分钟内自动拉起，无需人管。
 
-**完成！** 现在在 WorkBuddy 聊天模型下拉框选「自愈中继(8788·全模型兜底)」即可，体验等同内置模型。
+### 🔧 进阶路径：手动 5 步（已有配置 / 想逐步骤细控）
+1. 把 `scripts/` 的 6 个 .py 放一个目录（如 `C:\failover-router\`），两个 .bat 放同目录。
+2. 申请厂商 Key：见 `onboarding/PROVIDERS.md`，注册 1~多家（key 越多切换底气越足）。
+3. 配置模型池：`templates/models.template.json` → `~/.workbuddy/models.json`（已有则**合并**勿覆盖）。保留 `failover-router` 中继条目（`apiKey: "local"`），每个免费模型加一条（`id`=真实模型名，`apiKey`=你的 key）。
+   > 🔴 三个 models.json 并存，改错=白干：桌面端读 `C:\Users\<你>\.workbuddy\models.json`（顶层**数组**）；CLI 读 `C:\Users\<你>\.codebuddy\models.json`（顶层 `{"models":[...]}`）。
+4. 双击「启动中继守护.bat」，约 30 秒后 `http://127.0.0.1:8788/health` 返回 JSON。
+5. （可选）双击「安装第二层哨兵计划任务.bat」注册自启。
+
+**完成！** 聊天模型下拉框选「自愈中继(8788·全模型兜底)」，体验等同内置模型。
 
 ---
 
@@ -208,13 +226,17 @@ failover-router-skill/
 │   ├── failover_replay.py      ← 故障重放
 │   └── launch_detached.py      ← 派生工具
 ├── onboarding/
+│   ├── setup_wizard.py         ← ⭐ 小白一键引导向导（选厂商→粘Key→自动测试+写配置+起中继）
 │   ├── PROVIDERS.md            ← 厂商注册/申请 key 指南
 │   ├── key_setup.py            ← 交互式填 key → 生成 models.json
+│   ├── intake.py               ← ⭐ 统一入口：接入即用（体检→起服务→扫描接入，AI 首选）
 │   ├── auto_intake.py          ← 调用即扫描：自动跟进当下可用并接入（含排除名单）
 │   └── affiliate_links.md      ← 推广链接（可选变现点）
 ├── templates/
 │   ├── models.template.json    ← 模型配置模板（key 占位）
 │   └── config.example.md       ← 环境变量说明
-├── 启动中继守护.bat            ← 一键启动（参数化）
+├── 一键上手.bat               ← ⭐ 小白首次配置（双击即用，自动探测 Python，拉起 setup_wizard.py）
+├── 一键更新.bat               ← ⭐ 小白日常更新（双击即用，跑 intake.py 扫描最新免费模型）
+├── 启动中继守护.bat            ← 起守护链（参数化）
 └── 安装第二层哨兵计划任务.bat  ← 注册自启（参数化）
 ```

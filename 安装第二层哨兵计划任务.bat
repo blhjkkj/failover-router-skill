@@ -10,56 +10,82 @@ REM  作用：每 3 分钟 bootstrap 一次。bootstrap 每次会：
 REM        ① 自己跑一轮判定，直接保证 watchdog 在（常驻哨兵被杀时由它补位）
 REM        ② 常驻哨兵不在 → 派生一个
 REM
-REM  🔴 2026-10-22 全天实测结论：这是整个守护体系的唯一真正兜底层。
-REM     从 WorkBuddy 会话内派生的 pythonw 常驻进程会被反复回收，实测存活
-REM     20s ~ 30min 不等（当天 8 次看门狗+路由双死）。计划任务由 svchost.exe
-REM     持有，不受任何会话回收影响 —— 17:06 实测它独立完成整条恢复链。
-REM     Startup 入口与常驻哨兵只是加速器（把恢复延迟从分钟级压到 60s）。
+REM  🔧 2026-12-08 小白化改造：
+REM    ① Python 路径不再硬编码 C:\Python314 → 自动探测。
+REM    ② 路径错位修复：sentry.py / watchdog.py 在 scripts\ 子目录，
+REM       老写法 %~dp0sentry.py 指到 skill 根目录会找不到 → 改 %~dp0scripts\。
 REM
-REM  哨兵本身已带单例锁（Global\RouterSentrySecondLayer），所以高频触发
-REM  完全安全：已有哨兵在跑时 bootstrap 只做一次 OpenMutexW 探测就退出。
-REM  单次开销 = 一次 /health 探测 + 一次进程存活查询 + 一次锁探测。
-REM
-REM  🔴 注册方式踩过的两个坑（2026-10-22 实测）：
-REM     ① 用 schtasks 的 /SC MINUTE /MO 3 会报密码校验/权限失败；
-REM        改用 PowerShell 的 Register-ScheduledTask 原生命令，当前用户即可。
-REM     ② New-ScheduledTaskTrigger -Daily 与 -At 参数集冲突会报错，
-REM        且 ExecutionTimeLimit 设 (New-TimeSpan -Minutes 0) 会导致任务
-REM        注册成功但从不运行（LastTaskResult=267009 SCHED_S_TASK_HAS_NOT_RUN）。
-REM        正确写法见下面 PS 块：-Once + RepetitionInterval + [TimeSpan]::Zero。
-REM
+REM  🔴 2026-10-22 全天实测：这是守护体系唯一真正兜底层。计划任务由
+REM     svchost.exe 持有，不受会话回收影响。哨兵带单例锁，高频触发安全。
+REM  🔴 注册方式坑：schtasks /SC MINUTE 会报密码校验失败；必须用
+REM     Register-ScheduledTask（-Once + RepetitionInterval + [TimeSpan]::Zero）。
 REM  卸载：powershell -NoProfile -Command "Unregister-ScheduledTask -TaskName RouterSentryBootstrap -Confirm:0"
 REM ============================================================
 
 set TASKNAME=RouterSentryBootstrap
-rem 🔧 2026-12-08 skill 化：PY 支持环境变量覆盖；SENTRY/SENTRY_DIR 用 %~dp0 推导。
-set PY=C:\Python314\pythonw.exe
-if defined ROUTER_PYTHON set PY=%ROUTER_PYTHON%
-set SENTRY=%~dp0sentry.py
 for %%i in ("%~dp0.") do set SENTRY_DIR=%%~fi
+set SENTRY_DIR=%SENTRY_DIR%\scripts
+set SENTRY=%SENTRY_DIR%\sentry.py
 
 echo ============================================================
 echo  第二层哨兵计划任务安装
 echo ============================================================
 echo.
 
-if not exist "%PY%" (
-    echo [失败] 找不到 Python 解释器: %PY%
-    echo        本脚本依赖系统 Python 3.14（C:\Python314）
+REM ---------- 自动探测 Python（优先 pythonw，无窗口） ----------
+set "PYW="
+where py >nul 2>&1 && (
+    for /f "tokens=*" %%p in ('py -3 -c "import sys,os;e=sys.executable;p=os.path.join(os.path.dirname(e),\"pythonw.exe\");print(p if os.path.exists(p) else e)" 2^>nul') do set "PYW=%%p"
+)
+if not defined PYW (
+    where python >nul 2>&1 && (
+        for /f "tokens=*" %%p in ('python -c "import sys,os;e=sys.executable;p=os.path.join(os.path.dirname(e),\"pythonw.exe\");print(p if os.path.exists(p) else e)" 2^>nul') do set "PYW=%%p"
+    )
+)
+if not defined PYW (
+    for %%c in (
+        "%LOCALAPPDATA%\Programs\Python\Python314\pythonw.exe"
+        "%LOCALAPPDATA%\Programs\Python\Python313\pythonw.exe"
+        "%LOCALAPPDATA%\Programs\Python\Python312\pythonw.exe"
+        "%LOCALAPPDATA%\Programs\Python\Python311\pythonw.exe"
+        "%LOCALAPPDATA%\Programs\Python\Python310\pythonw.exe"
+        "C:\Python314\pythonw.exe"
+        "C:\Python313\pythonw.exe"
+        "C:\Python312\pythonw.exe"
+        "C:\Python311\pythonw.exe"
+        "C:\Python310\pythonw.exe"
+        "C:\Program Files\Python314\pythonw.exe"
+        "C:\Program Files\Python313\pythonw.exe"
+        "C:\Program Files\Python312\pythonw.exe"
+        "C:\Program Files\Python311\pythonw.exe"
+        "C:\Program Files\Python310\pythonw.exe"
+        "%APPDATA%\.workbuddy\binaries\python\envs\default\Scripts\pythonw.exe"
+    ) do (
+        if not defined PYW if exist %%c set "PYW=%%~c"
+    )
+)
+
+if not defined PYW (
+    echo [失败] 没找到 Python 3。
+    echo   请先安装 Python 3.10+（https://www.python.org/downloads/ ，勾选 Add to PATH）。
     goto :end
 )
 if not exist "%SENTRY%" (
     echo [失败] 找不到哨兵脚本: %SENTRY%
+    echo   请确认本 bat 与 scripts\sentry.py 在同一目录树。
     goto :end
 )
 if not exist "%SENTRY_DIR%\watchdog.py" (
-    echo [失败] 找不到 watchdog.py，工作目录可能不对
+    echo [失败] 找不到 %SENTRY_DIR%\watchdog.py
     goto :end
 )
 
+echo [检测到 Python]: %PYW%
+echo.
+
 echo [1/3] 注册计划任务: 每 3 分钟 bootstrap 一次...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$a = New-ScheduledTaskAction -Execute '%PY%' -Argument '\"%SENTRY%\" --bootstrap' -WorkingDirectory '%SENTRY_DIR%';" ^
+  "$a = New-ScheduledTaskAction -Execute '%PYW%' -Argument '\"%SENTRY%\" --bootstrap' -WorkingDirectory '%SENTRY_DIR%';" ^
   "$t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(5) -RepetitionInterval (New-TimeSpan -Minutes 3);" ^
   "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero);" ^
   "$o = New-ScheduledTask -Action $a -Trigger $t -Settings $s -Description 'RouterSentry bootstrap every 3 min';" ^

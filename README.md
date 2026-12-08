@@ -21,11 +21,27 @@ http://127.0.0.1:8788/v1/chat/completions
 
 ## 快速开始
 
-1. **部署**：把 `scripts/` 里 6 个 .py + 2 个 .bat 放同一目录
-2. **申请 key**：看 `onboarding/PROVIDERS.md`，注册 1 个或多个免费厂商
-3. **配置池**：复制 `templates/models.template.json` 为 `~/.workbuddy/models.json` 并合并你的模型（或跑 `onboarding/key_setup.py` 交互式添加）
-4. **启动**：双击 `启动中继守护.bat`，30 秒后访问 `http://127.0.0.1:8788/health` 应返回 JSON
-5. **注册自启**（推荐）：双击 `安装第二层哨兵计划任务.bat`
+### ⭐ 小白路径：一键上手（30 秒起步）
+
+**前提**：已装 Python 3.10+（勾选 Add to PATH）。没装去 [python.org/downloads](https://www.python.org/downloads/) 装一下。
+
+```
+① 双击「一键上手.bat」   ← 自动探测 Python，拉引导向导
+② 选一个免费厂商编号     ← 内置 6 家：智谱/商汤/硅基/千帆/NVIDIA/Z.ai
+③ 粘回 Key             ← 向导自动验证 → 写进 models.json（自动补中继条目）
+④ 起中继守护            ← 哨兵→看门狗→路由，约 30 秒 /health 200
+⑤ 重启 WorkBuddy，聊天模型下拉选「自愈中继(8788·全模型兜底)」
+```
+
+全程一条交互流，不用手抄任何路径或 JSON。想再加厂商，再双击一次即可。
+- 查环境现状（不写配置）：`python onboarding/setup_wizard.py --check`
+
+### 🔧 进阶：手动 5 步（已有配置 / 想逐步骤细控）
+1. 部署：`scripts/` 里 6 个 .py + 2 个 .bat 放同一目录
+2. 申请 key：`onboarding/PROVIDERS.md`，注册 1 或多个免费厂商
+3. 配置池：`templates/models.template.json` → `~/.workbuddy/models.json`（已有则合并勿覆盖）
+4. 启动：双击 `启动中继守护.bat`，30 秒后访问 `http://127.0.0.1:8788/health`
+5. 自启（推荐）：双击 `安装第二层哨兵计划任务.bat`
 
 然后，在 WorkBuddy 聊天模型下拉框选「自愈中继(8788·全模型兜底)」即可。
 
