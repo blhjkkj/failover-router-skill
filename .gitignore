@@ -1,0 +1,10 @@
+# Python 编译产物
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行期生成物（不入库）
+*.log
+*.pid
+.failover_health.json
+_failover_queue/
