@@ -29,6 +29,29 @@ http://127.0.0.1:8788/v1/chat/completions
 
 然后，在 WorkBuddy 聊天模型下拉框选「自愈中继(8788·全模型兜底)」即可。
 
+## 在 WorkBuddy 里使用（说清楚版）
+
+装好之后，WorkBuddy 靠**触发词**自动加载本 skill。你不需要知道文件在哪，只要说对场景就触发。
+
+| 场景 | 怎么说 | 发生什么 |
+|------|--------|---------|
+| 触发即扫描 | 「自动跟进免费模型」「免费使用智能体」 | 自动加载本 skill → 先跑 `onboarding/auto_intake.py` 扫描接入 → 缺 key 给申请指引、不阻塞 → 既有池照常服务 8788 |
+| 手动扫一次 | 「跑一下模型扫描接入」 | 同上，`--dry-run` 可先只看不动 |
+| 体检 | 「查一下 8788 健康」 | 走 `/health` + `scripts/probe_tier_health.py` |
+| 验证已加载 | `/skills` 面板搜 `failover-router-skill` | 显示已加载 |
+
+**日常循环就一句话**：说触发词 → 自动扫描 → 池子滚动更新 → 聊天模型继续指 8788。免费模型生态里"谁挂了谁复活"对你完全无感。
+
+### 安装的 3 条路（按门槛从低到高）
+
+| 路径 | 操作 | 适合 |
+|------|------|------|
+| **A 插件安装（目标态）** | `plugin/` 子目录就是一个**完整 WorkBuddy 插件包**。把它放到 `~/.workbuddy/plugins/marketplaces/workbuddy-plugins-local/` 下，WorkBuddy 插件市场即识别；或经插件分享机制一键装 | 小白，零门槛 |
+| **B 手动 clone** | `git clone` 本仓库 → 把整个目录（不含 `.git`、`plugin/`）拷到 `~/.workbuddy/skills/failover-router-skill/`（必须含大写 `SKILL.md`）→ 重启会话 | 技术型，今天能用 |
+| **C 纯手动** | 照上方「快速开始」5 步：部署脚本 → 申请 key → 配 `~/.workbuddy/models.json` → 双击 `启动中继守护.bat` → 下拉框选「自愈中继(8788·全模型兜底)」 | 不依赖 AI 引导的纯手动党 |
+
+> 📌 **结构红线**：WorkBuddy 只认「`<技能目录>/SKILL.md`」这种结构，文件名必须大写 `SKILL.md`。放错位置（如把文件直接丢 `skills/` 根而不建子目录）WorkBuddy 不识别。
+
 ## 三层守护
 
 ```

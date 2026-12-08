@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "failover-router-skill",
+  "version": "1.0.0",
+  "description": "把多个随时可能 429/下线/欠费的免费大模型池化到本地 OpenAI 兼容端点，故障自动切换、上下文零丢失",
+  "author": {
+    "name": "blhjkkj",
+    "url": "https://github.com/blhjkkj"
+  },
+  "homepage": "https://github.com/blhjkkj/failover-router-skill",
+  "repository": "https://github.com/blhjkkj/failover-router-skill",
+  "license": "MIT",
+  "keywords": [
+    "free-llm",
+    "failover",
+    "aggregator",
+    "openai-compatible",
+    "workbuddy",
+    "llm-pool"
+  ],
+  "extensions": {
+    "ai.workbuddy": {
+      "schemaVersion": "1.0.0",
+      "display": {
+        "displayName": {
+          "zh": "自愈中继聚合网关",
+          "en": "Failover Router Skill"
+        },
+        "description": {
+          "zh": "把 30+ 免费大模型池化到本地 127.0.0.1:8788 稳定端点：故障自动切换、调用即扫描接入新模型、缺 key 给申请指引。当需要「免费使用智能体」「免费模型总挂/换着用」「自动跟进免费模型动态」时使用。",
+          "en": "Pool 30+ free LLMs into one stable local endpoint at 127.0.0.1:8788: auto-failover, auto-intake on trigger, key onboarding guide."
+        }
+      }
+    }
+  }
+}

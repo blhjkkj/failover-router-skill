@@ -1,0 +1,44 @@
+[
+  {
+    "id": "failover-router",
+    "name": "自愈中继(8788·全模型兜底)",
+    "vendor": "Local Failover",
+    "url": "http://127.0.0.1:8788/v1/chat/completions",
+    "apiKey": "local",
+    "maxInputTokens": 131072,
+    "maxOutputTokens": 8192,
+    "supportsToolCall": true,
+    "supportsImages": true,
+    "supportsReasoning": false,
+    "failover": {
+      "enabled": true,
+      "maxRetries": 1,
+      "retryDelay": 1000,
+      "nextModel": "你的备用模型id"
+    },
+    "capabilities": {
+      "reasoning": false,
+      "multimodal": true,
+      "weak": false,
+      "vendor_stable": true
+    }
+  },
+  {
+    "id": "example-free-model",
+    "name": "示例免费模型（把 id 换成真实模型名）",
+    "vendor": "示例厂商",
+    "url": "https://api.example.com/v1",
+    "apiKey": "【在这里填你的API Key】",
+    "maxInputTokens": 32768,
+    "maxOutputTokens": 8192,
+    "supportsToolCall": true,
+    "supportsImages": false,
+    "supportsReasoning": false,
+    "capabilities": {
+      "reasoning": false,
+      "multimodal": false,
+      "weak": false,
+      "vendor_stable": false
+    }
+  }
+]
