@@ -154,11 +154,16 @@ def run_deep_scan():
         log("  ⚠️ 找不到 %s，跳过深度扫描" % INTAKE)
         return False
     exe = sys.executable or "python"
+    # 🔴 pythonw 计划任务无控制台，子进程 stdout 走系统 GBK（中文 Windows 默认），
+    #    intake/auto_intake 打印的 ✅/❌ emoji 会 UnicodeEncodeError 崩溃。
+    #    强制 UTF-8，保证后台静默链（intake → auto_intake）与终端手动跑行为一致。
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
     try:
         r = subprocess.run(
             [exe, INTAKE, "--skip-wizard"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, timeout=900, cwd=SKILL_DIR,
+            text=True, timeout=900, cwd=SKILL_DIR, env=env,
         )
         out = (r.stdout or "").strip()
         log("  intake 退出码=%d" % r.returncode)
