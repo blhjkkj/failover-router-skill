@@ -76,14 +76,14 @@ python onboarding/auto_intake.py --list      # 只看当前厂商分布
 
 **四层守护**（保证 7×24 在线，这是自愈的根基）：
 ```
-L0 定时自愈(30min)   → 模型池保鲜 + 中继保活（auto_heal.py，用户零干扰）★ 可选安装
+L0 定时自愈(每日1次) → 模型池保鲜 + 中继保活（auto_heal.py，用户零干扰）★ 可选安装
 L1 计划任务/登录启动   → 保证哨兵活着
 L2 sentry.py (60s)   → 保证看门狗活着
 L3 watchdog.py (10s) → 保证路由活着 + 代码变更热更
 L4 failover_router.py → 实际对外服务 :8788
 ```
 
-> ★ **定时自愈（推荐安装）**：双击「安装定时自愈计划任务.bat」注册 `RouterAutoHeal`。每 30 分钟后台静默跑 `auto_heal.py`：中继离线就拉起；距上次深度扫描 >6h 或可用模型 <5 条时，才调 `intake.py` 全量扫描接入最新免费模型（写入即热生效）。**全程 pythonw 无窗口，不在你等回答时做扫描**——实现"免费模型自动更新 + 出问题自动修复"，无需手动切模型或惦记调用技能。
+> ★ **定时自愈（推荐安装）**：双击「安装定时自愈计划任务.bat」注册 `RouterAutoHeal`。**每天凌晨 03:00** 后台静默跑一次 `auto_heal.py`（错过时间开机后自动补跑）：中继离线就拉起；距上次深度扫描 >6h 或可用模型 <5 条时，才调 `intake.py` 全量扫描接入最新免费模型（写入即热生效）。**每天仅一次、全程 pythonw 无窗口，绝不干扰你执行其他任务**——实现"免费模型自动更新 + 出问题自动修复"，无需手动切模型或惦记调用技能。
 > - 只读体检：`python onboarding/auto_heal.py --check`
 > - 手动强制：`python onboarding/auto_heal.py --force`
 > - 卸载：`powershell -NoProfile -Command "Unregister-ScheduledTask -TaskName RouterAutoHeal -Confirm:0"`
@@ -244,7 +244,7 @@ failover-router-skill/
 │   └── config.example.md       ← 环境变量说明
 ├── 一键上手.bat               ← ⭐ 小白首次配置（双击即用，自动探测 Python，拉起 setup_wizard.py）
 ├── 一键更新.bat               ← ⭐ 小白日常更新（双击即用，跑 intake.py 扫描最新免费模型）
-├── 安装定时自愈计划任务.bat    ← ⭐ 注册定时自愈（每30min，模型池保鲜+保活）
+├── 安装定时自愈计划任务.bat    ← ⭐ 注册定时自愈（每天1次凌晨3点，模型池保鲜+保活）
 ├── 启动中继守护.bat            ← 起守护链（参数化）
 └── 安装第二层哨兵计划任务.bat  ← 注册自启（参数化）
 ```

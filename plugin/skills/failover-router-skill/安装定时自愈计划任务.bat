@@ -6,7 +6,7 @@ setlocal EnableExtensions
 REM ============================================================
 REM  定时自愈 —— Windows 计划任务注册器（双击即用，无需管理员）
 REM
-REM  作用：每 30 分钟静默跑一次 onboarding\auto_heal.py（pythonw 无窗口）：
+REM  作用：每天凌晨 03:00 静默跑一次 onboarding\auto_heal.py（pythonw 无窗口）：
 REM        ① 轻量体检：中继 8788 在线？离线则复用 watchdog 拉起
 REM        ② 智能判定：距上次深度扫描 >6h 或 可用模型 <5 条 才触发
 REM        ③ 深度扫描：调 intake.py 全量实测接入新模型（写入即热生效）
@@ -71,12 +71,12 @@ echo [检测到 Python]: %PYW%
 echo [自愈脚本]: %HEAL%
 echo.
 
-echo [1/2] 注册计划任务: 每 30 分钟自愈一次...
+echo [1/2] 注册计划任务: 每天凌晨 03:00 自愈一次...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$a = New-ScheduledTaskAction -Execute '%PYW%' -Argument '\"%HEAL%\"' -WorkingDirectory '%SKILL_DIR%';" ^
-  "$t = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(15) -RepetitionInterval (New-TimeSpan -Minutes 30);" ^
+  "$t = New-ScheduledTaskTrigger -Daily -At '03:00';" ^
   "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero);" ^
-  "$o = New-ScheduledTask -Action $a -Trigger $t -Settings $s -Description 'Failover router auto-heal: model pool refresh + relay keepalive every 30 min';" ^
+  "$o = New-ScheduledTask -Action $a -Trigger $t -Settings $s -Description 'Failover router auto-heal: model pool refresh + relay keepalive daily at 03:00';" ^
   "Unregister-ScheduledTask -TaskName '%TASKNAME%' -Confirm:0 -ErrorAction SilentlyContinue;" ^
   "Register-ScheduledTask -TaskName '%TASKNAME%' -InputObject $o -Force | Out-Null;" ^
   "Start-ScheduledTask -TaskName '%TASKNAME%';" ^
@@ -94,15 +94,16 @@ echo.
 echo ============================================================
 echo  自愈后的守护结构
 echo ============================================================
-echo   定时自愈(30min)  →  模型池保鲜 + 中继保活  ← 本次新增
+echo   定时自愈(每天1次) →  模型池保鲜 + 中继保活  ← 本次新增
 echo   计划任务(3min)   →  哨兵 sentry.py(60s 判定)
 echo                        →  看门狗 watchdog.py(10s 心跳)
 echo                        →  路由 failover_router.py :8788
 echo.
 echo  智能策略（对用户零干扰）:
-echo    - 每 30 分钟仅轻量体检（health + 数模型），几乎零开销
+echo    - 每天仅凌晨 03:00 跑一次（错过则开机后自动补跑）
+echo    - 先轻量体检（health + 数模型），几乎零开销
 echo    - 仅当 距上次深度扫描 ^>6h 或 可用模型 ^<5 条 才全量扫描接入
-echo    - 全程 pythonw 无窗口，不打断你的对话
+echo    - 全程 pythonw 无窗口，绝不干扰你执行其他任务
 echo.
 echo  日志与状态:
 echo    %SKILL_DIR%\auto_heal.log              自愈记录（5MB 轮转）
