@@ -88,7 +88,7 @@ L4 failover_router.py → 实际对外服务 :8788
 
 | 项 | 要求 |
 |----|------|
-| Python | 3.x（建议 3.10+；本 skill 脚本纯标准库，**零 pip 依赖**） |
+| Python | 3.x（建议 3.10+；核心脚本纯标准库，零**必需** pip 依赖；`curl_cffi` 为可选增强——装了才支持需要浏览器指纹的厂商如 AMD/Agnes，缺了自动降级走 urllib，不影响基础使用） |
 | 系统 | Windows（bat 启动器）；Linux/macOS 可手动跑 python 脚本 |
 | 网络 | 能直连外网（中继强制直连，不被本机代理劫持） |
 | 厂商账号 | 至少 1 个免费模型厂商的 API Key（见 `onboarding/PROVIDERS.md`） |
