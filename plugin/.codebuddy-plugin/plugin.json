@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "failover-router-skill",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "把多个随时可能 429/下线/欠费的免费大模型池化到本地 OpenAI 兼容端点，故障自动切换、上下文零丢失",
   "author": {
     "name": "blhjkkj",

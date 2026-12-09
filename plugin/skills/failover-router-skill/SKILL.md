@@ -74,13 +74,19 @@ python onboarding/auto_intake.py --list      # 只看当前厂商分布
 - 中继判定故障 → 熔断该模型 → 按梯队优先级换下一个 → **原样重发同一份 messages**
 - 切换对调用方**不可见** → 上下文天然连续、任务不停
 
-**三层守护**（保证 7×24 在线，这是自愈的根基）：
+**四层守护**（保证 7×24 在线，这是自愈的根基）：
 ```
+L0 定时自愈(30min)   → 模型池保鲜 + 中继保活（auto_heal.py，用户零干扰）★ 可选安装
 L1 计划任务/登录启动   → 保证哨兵活着
 L2 sentry.py (60s)   → 保证看门狗活着
 L3 watchdog.py (10s) → 保证路由活着 + 代码变更热更
 L4 failover_router.py → 实际对外服务 :8788
 ```
+
+> ★ **定时自愈（推荐安装）**：双击「安装定时自愈计划任务.bat」注册 `RouterAutoHeal`。每 30 分钟后台静默跑 `auto_heal.py`：中继离线就拉起；距上次深度扫描 >6h 或可用模型 <5 条时，才调 `intake.py` 全量扫描接入最新免费模型（写入即热生效）。**全程 pythonw 无窗口，不在你等回答时做扫描**——实现"免费模型自动更新 + 出问题自动修复"，无需手动切模型或惦记调用技能。
+> - 只读体检：`python onboarding/auto_heal.py --check`
+> - 手动强制：`python onboarding/auto_heal.py --force`
+> - 卸载：`powershell -NoProfile -Command "Unregister-ScheduledTask -TaskName RouterAutoHeal -Confirm:0"`
 
 ---
 
@@ -230,6 +236,7 @@ failover-router-skill/
 │   ├── PROVIDERS.md            ← 厂商注册/申请 key 指南
 │   ├── key_setup.py            ← 交互式填 key → 生成 models.json
 │   ├── intake.py               ← ⭐ 统一入口：接入即用（体检→起服务→扫描接入，AI 首选）
+│   ├── auto_heal.py            ← ⭐ 定时自愈：模型池保鲜+中继保活（智能触发，零干扰）
 │   ├── auto_intake.py          ← 调用即扫描：自动跟进当下可用并接入（含排除名单）
 │   └── affiliate_links.md      ← 推广链接（可选变现点）
 ├── templates/
@@ -237,6 +244,7 @@ failover-router-skill/
 │   └── config.example.md       ← 环境变量说明
 ├── 一键上手.bat               ← ⭐ 小白首次配置（双击即用，自动探测 Python，拉起 setup_wizard.py）
 ├── 一键更新.bat               ← ⭐ 小白日常更新（双击即用，跑 intake.py 扫描最新免费模型）
+├── 安装定时自愈计划任务.bat    ← ⭐ 注册定时自愈（每30min，模型池保鲜+保活）
 ├── 启动中继守护.bat            ← 起守护链（参数化）
 └── 安装第二层哨兵计划任务.bat  ← 注册自启（参数化）
 ```
