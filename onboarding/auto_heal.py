@@ -149,10 +149,24 @@ def need_deep_scan(state, usable, min_models, interval_hours, force):
 
 
 def run_deep_scan():
-    """调 intake.py --skip-wizard：起服务 + 全量实测接入新模型（写入即 mtime 热生效）。"""
+    """调 intake.py --skip-wizard：起服务 + 全量实测接入新模型（写入即 mtime 热生效）。
+
+    返回 (ok, changed)：
+        ok      —— intake 退出码是否为 0（流程跑通）；
+        changed —— models.json 的 mtime 是否因「真有新接入」而前进。
+    🔴 2026-12-13 萧康拍板根治：旧版只看退出码 0 就盖「✅ 深度扫描完成」，
+      但「免费白名单闸门 + 零变更」场景下 intake 并不会写 models.json，
+      那个 ✅ 会骗人以为"模型被刷新了"。改为按 mtime 前进与否区分 ✅/⚪。
+    """
     if not os.path.exists(INTAKE):
         log("  ⚠️ 找不到 %s，跳过深度扫描" % INTAKE)
-        return False
+        return False, False
+    # 记录扫描前 models.json 的 mtime，作为"是否真接入"的判据
+    try:
+        mf = models_file() if _REUSE_OK else ""
+        mtime_before = os.path.getmtime(mf) if (mf and os.path.exists(mf)) else 0.0
+    except Exception:
+        mtime_before = 0.0
     exe = sys.executable or "python"
     # 🔴 pythonw 计划任务无控制台，子进程 stdout 走系统 GBK（中文 Windows 默认），
     #    intake/auto_intake 打印的 ✅/❌ emoji 会 UnicodeEncodeError 崩溃。
@@ -172,13 +186,23 @@ def run_deep_scan():
             tail = out[-2000:]
             for ln in tail.splitlines():
                 log("    | " + ln[:180])
-        return r.returncode == 0
+        ok = r.returncode == 0
+        # 判定 models.json 是否真有变更（mtime 前进才算"刷新"）
+        changed = False
+        try:
+            if mtime_before:
+                mf2 = models_file() if _REUSE_OK else ""
+                mtime_after = os.path.getmtime(mf2) if (mf2 and os.path.exists(mf2)) else 0.0
+                changed = mtime_after > mtime_before
+        except Exception:
+            changed = False
+        return ok, changed
     except subprocess.TimeoutExpired:
         log("  ⚠️ intake 超时（>900s），本轮跳过；下轮再试")
-        return False
+        return False, False
     except Exception as e:
         log("  ⚠️ intake 执行异常: %s" % e)
-        return False
+        return False, False
 
 
 def _opt(args, name, default):
@@ -190,6 +214,53 @@ def _opt(args, name, default):
             except Exception:
                 pass
     return default
+
+
+# 🔴 2026-12-11 待申请免费模型提醒：把 auto_intake 写盘的 pending_key_models.json
+#   转成一份「用户每天体检都会看到」的醒目提醒文件 + 日志。用户申请到 key 后下一轮自动接入。
+def report_pending_key_models():
+    """读待申请队列 → 生成 待申请免费模型提醒.md + 日志（主动提醒，不碰 8788 热路径）。"""
+    try:
+        base = os.path.dirname(state_file())          # ~/.workbuddy
+        pf = os.path.join(base, "pending_key_models.json")
+        if not os.path.exists(pf):
+            return
+        with open(pf, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        items = [x for x in data.get("items", []) if x.get("reason") == "missing_key"]
+        if not items:
+            return
+        today = data.get("date", time.strftime("%Y-%m-%d"))
+        lines = [
+            "# 待申请免费模型提醒（%s）" % today,
+            "",
+            "> 体检发现：以下厂商有免费模型可扩充中继池，但本机还没有它们的 key。",
+            "> 申请到 key 后写入 models.json，下次体检即自动实测接入；不申请则不影响现有模型。",
+            "",
+            "| 厂商 | 免费模型 | 注册申请 |",
+            "|---|---|---|",
+        ]
+        for it in items:
+            lines.append("| %s | %s | %s |" % (
+                it.get("vendor", ""), it.get("free", ""), it.get("signup", "")))
+        lines += [
+            "",
+            "## 申请步骤",
+            "1. 点上面「注册申请」链接，手机号/邮箱注册（免费层无需信用卡）。",
+            "2. 控制台 → API Key / API 密钥 → 新建 **免费 API Key**（注意别选 Coding Plan/付费档）。",
+            "3. 把 key 填进 `~/.workbuddy/models.json` 对应厂商条目的 `apiKey` 字段。",
+            "4. 下次体检（每日 03:00）自动实测 200 后接入。详见 `onboarding/PROVIDERS.md`。",
+            "",
+        ]
+        out = os.path.join(base, "待申请免费模型提醒.md")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+        log("📋 待申请免费模型 %d 家 → %s" % (len(items), out))
+        for it in items:
+            log("   • %s: %s | 申请 %s" % (
+                it.get("vendor", ""), it.get("free", "")[:36], it.get("signup", "")))
+    except Exception as e:
+        log("  ⚠️ 待申请提醒生成失败: %s" % e)
 
 
 def main():
@@ -233,18 +304,24 @@ def main():
     # [3] 按需深度扫描
     if need:
         log("[3/3] 执行深度扫描（后台静默，不影响当前对话）…")
-        ok = run_deep_scan()
+        ok, changed = run_deep_scan()
         if ok:
             state["last_scan_ts"] = time.time()
             state["last_scan_result"] = "ok"
             save_state(state)
-            log("  ✅ 深度扫描完成，已记录时间戳（下轮 %g 小时内不再全量扫描）" % interval_hours)
+            if changed:
+                log("  ✅ 深度扫描完成，models.json 已刷新（下轮 %g 小时内不再全量扫描）" % interval_hours)
+            else:
+                log("  ⚪ 深度扫描完成：池子稳定·零变更（models.json 未刷新，下轮 %g 小时内不再全量扫描）" % interval_hours)
         else:
             state["last_scan_result"] = "failed"
             save_state(state)
             log("  ⚠️ 本轮扫描未成功，未更新时间戳（下轮会重试）")
     else:
         log("[3/3] 轻量体检完成，未触发深度扫描（零干扰）")
+
+    # [4] 待申请免费模型提醒（每天体检都刷新，主动告知用户可申请扩充免费池）
+    report_pending_key_models()
 
     log("=" * 58)
 

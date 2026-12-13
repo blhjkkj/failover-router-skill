@@ -199,6 +199,21 @@ failover_router.log  路由（请求与换模型）
 ### 常见排查
 见 `TROUBLESHOOTING.md`（实战沉淀的 30+ 条故障铁律：熔断参数、代理劫持、流式断流续传、视觉退化兜底、token 估算陷阱等）。
 
+### 🔴 坑点：key 探测必须双源（2026-12-11）
+- **现象**：待申请提醒把火山方舟、智谱列为"缺 key，请申请"，但用户其实早已把 `ARK_API_KEY`/`ZAI_API_KEY` 存进 `~/.workbuddy/secrets.env`。
+- **根因**：`auto_intake.py` 的 `has_key_for_label`/`find_key_for_vendor` 只翻 `models.json` 的 vendor 字段，**无视 secrets.env**——key 存在哪里没对账，导致误报。
+- **修复**：新增 `load_secret_keys()` + `SECRET_ENV_BY_VENDOR` 映射，两处任一有 key 即算有；`find_key_for_vendor` 加 secrets 兜底。
+- **核验铁律**：判断"某厂商有没有 key"必须先实测目录端点（401=真缺 / 200=有），再下结论；不能只看单一配置文件。
+- **key 有效 ≠ 能免费调用（2026-12-11）**：目录 200 只证明身份正确，不代表能免费调。硅基流动/DeepSeek key 实测目录 200 但 chat 全 `402 Insufficient Balance`。**登记 key 与接入池是两件事**——接入前必须实测一次 chat 确认真能调且免费，仅目录 200 不算数。
+- **撞免费闸门前缀的厂商禁止无脑进 PROVIDERS**：硅基流动/DeepSeek 的 `*-flash`/`qwen3-8b` 会命中 FREE_PREFIXES（`glm-5.3`/`deepseek-v4-flash`/`qwen3-8b`），欠费档会被误判为免费接进池 → 402 熔断拖垮中继。延续 hy4-flash 教训：**同名模型不同厂商计费不同，免费判定必须按 host 核验**。要接这类厂商，先给它单独实测确认免费档，再按 host 白名单接，不得套用全局前缀闸门。
+- **每日更新三件事（2026-12-11 萧康拍板）**：①免费接入 ②不免费不接入 ③**收费的移出**。前两条由免费闸门实现，第三条由 `prune_paid_models()` 实现——每次 auto_intake 体检先清存量明确收费档（`is_free_candidate is False`），与接入闸门同源判定。**保守原则**：只删明确收费，免费/未知/本地全保留（未知≠收费，存量历史限免档不能误删）；`PROTECTED_IDS` 豁免本地中继/模型；移出前留 `.prune_bak`；`added or removed` 任一为真才写回（否则移出停留在内存）。
+- **配置变更无需重启的判据**：router 用 `load_models()` 的 mtime 缓存失效（每次 candidates 比对 models.json mtime，变了自动重读）——改 models.json 不需要重启路由；watchdog 只检测**代码**mtime（failover_router.py）。核验收费档是否真移出：查 `/health` 调度池而非 metrics 历史残留（metrics 保留旧模型统计是正常的）。
+- **同步坑**：`skill_sync_guard.py --sync` 只覆盖 skills↔我的skill↔plugin cache 三处，**marketplace 与 plugin 内嵌副本不覆盖**——改完须手动补齐 4 处 sha 一致。
+- **🔴 写进 models.json ≠ 能调度（梯队登记，2026-12-11）**：`candidates()` 按 `TIER_TEMPLATE` 梯队名单遍历，模型若不在名单里，即便在 models.json 也**永远不会被选中**（当前有 6 个这样的"档案孤儿"：GLM-5.3-Flash、z-ai/glm-5.3-flash、MiniCPM-V-4.7-1B 等）。老 automation 靠改 router 源码的 TIER_TEMPLATE + REASONING_MODELS 补这一步——改代码=重启+不可撤回。**根治**：auto_intake 接入新模型后写 `~/.workbuddy/router_tier_additions.json`（普通/视觉→T1 末位，推理→T2 末位 + 登记 reasoning），router 的 `load_tiers()` 每次热读追加（mtime 缓存，删文件即回退）。推理三处分档（静默窗/首块窗/硬顶）全部派生自 `REASONING_MODELS` 单集合，`update` 集合即全生效，无需分改三处。
+- **取代老 automation 的判定（2026-12-11）**：老「中继模型自动跟进」任务（拉 7 家目录→实测→写池→改梯队→重启）已被新流水线覆盖：拉目录/双源取 key/实测/免费闸门/收费移出/写池由 auto_intake 做，梯队+推理登记由补充文件做，重启不需要（mtime 缓存）。**两个外部 automation 现已全部 PAUSED**（「中继模型自动跟进」+「每日免费AI模型清单」）——路由体系彻底脱离 WorkBuddy 外部 automation 依赖。`http_test_chat` 已升级为返回 `(ok, is_reasoning)`，靠 max_tokens=10 时 reasoning_content 有内容+content 空判定推理型。
+- **🔴 "全网检测"的能力边界（2026-12-11，萧康拍板 A 全做）**：用户希望"免费AI全网检测+加入路由"内置到路由、不靠外部 automation。真相分两层：①**厂商目录级**（拉 PROVIDERS 7 家 `/v1/models` + 实测）——纯 Python 可做，auto_intake 已在体检链路里跑；②**全网语义搜索级**（WebSearch 搜全网限免活动）——纯路由进程做不了，且连续 5 天 0 转化、路由不消费，故停掉外部清单任务不影响目标。**不要为了"全网"二字把扫描塞进 failover_router.py 常驻进程**（会阻塞用户等待中的对话，违背 auto_heal "不在关键路径扫描"的设计哲学）。体检链路 = Windows 计划任务 `RouterAutoHeal`（每日 03:00 + 开机 AtLogOn 双触发）→ `auto_heal.py` → `intake.py --skip-wizard` → `auto_intake.py`，全程 pythonw 静默、独立于 WorkBuddy automation。
+- **每日模型变更日志（2026-12-11）**：`auto_intake.save_change_log()` 每次体检追加一条到 `~/.workbuddy/模型变更日志/YYYY-MM.md`（按月分文件，避免无限增长），记录池子总数/新增/移出/梯队登记/实测拒绝/收费拦截/目录故障；**零变更也记**（证明体检跑过、可追溯）。dry-run 与 --list 不写日志。开机触发用 `New-ScheduledTaskTrigger -AtLogOn` + `Set-ScheduledTask -Trigger @($old)+@($logon)` 追加，幂等（先查 `MSFT_TaskLogonTrigger` 是否已存在）；改完核验 State=Ready + 触发器数 + Action 未被破坏。
+
 ---
 
 ## 🔒 安全须知

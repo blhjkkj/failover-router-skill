@@ -71,14 +71,20 @@ echo [检测到 Python]: %PYW%
 echo [自愈脚本]: %HEAL%
 echo.
 
-echo [1/2] 注册计划任务: 每天凌晨 03:00 自愈一次...
+echo [1/2] 注册计划任务: 每天凌晨 03:00 + 登录时 双触发自愈...
+REM 🔴 2026-12-13 实测坑（萧康拍板 A 修复）：
+REM   ① -ExecutionTimeLimit ([TimeSpan]::Zero) 会导致 Register-ScheduledTask 报
+REM      「拒绝访问 0x80131500」，任务注册失败 → 已移除（auto_heal 几十秒跑完，默认时限足够）。
+REM   ② -AtLogOn 必须带 -User（当前用户），否则 LogonTrigger 注册被拒。
+REM   ③ 不加 -Principal -RunLevel Limited（也会触发拒绝访问），用默认 InteractiveToken。
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name;" ^
   "$a = New-ScheduledTaskAction -Execute '%PYW%' -Argument '\"%HEAL%\"' -WorkingDirectory '%SKILL_DIR%';" ^
-  "$t = New-ScheduledTaskTrigger -Daily -At '03:00';" ^
-  "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero);" ^
-  "$o = New-ScheduledTask -Action $a -Trigger $t -Settings $s -Description 'Failover router auto-heal: model pool refresh + relay keepalive daily at 03:00';" ^
+  "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable;" ^
+  "$t1 = New-ScheduledTaskTrigger -Daily -At '03:00';" ^
+  "$t2 = New-ScheduledTaskTrigger -AtLogOn -User $me;" ^
   "Unregister-ScheduledTask -TaskName '%TASKNAME%' -Confirm:0 -ErrorAction SilentlyContinue;" ^
-  "Register-ScheduledTask -TaskName '%TASKNAME%' -InputObject $o -Force | Out-Null;" ^
+  "Register-ScheduledTask -TaskName '%TASKNAME%' -Action $a -Trigger @($t1,$t2) -Settings $s -Description 'Failover router auto-heal: model pool refresh + relay keepalive (daily 03:00 + on logon/boot)' -Force | Out-Null;" ^
   "Start-ScheduledTask -TaskName '%TASKNAME%';" ^
   "Start-Sleep -Seconds 4;" ^
   "Get-ScheduledTaskInfo -TaskName '%TASKNAME%' | Select-Object LastRunTime, LastTaskResult, NextRunTime | Format-List"
