@@ -19,7 +19,9 @@ auto_heal.py —— 后台定时自愈：模型池保鲜 + 中继保活（对用
         [4] 待申请免费模型提醒（把 auto_intake 写盘的 pending_key_models.json 转成醒目提醒 md）
         [5] 全网情报巡检（2026-12-14 新增）：调 web_intel_scan.py 抓情报站，
               找「本机未覆盖的新免费渠道」→ 产情报 md 供萧康决策（绝不自动接入）
-        [6] 全程写 auto_heal.log（5MB 轮转），可追溯
+        [6] 本机本地模型侦察（2026-12-18 新增）：调 local_model_scout.py 探测本机
+              硬件，对照模型库判断「适合跑什么本地模型」→ 产情报 md（绝不自动安装）
+        [7] 全程写 auto_heal.log（5MB 轮转），可追溯
 
 为什么这样设计：
     - 「当场自愈」会把扫描+实测（几十秒~几分钟）塞进用户等回答的关键路径，越修越慢。
@@ -300,6 +302,39 @@ def run_web_intel():
         log("  ⚠️ 情报巡检执行异常: %s" % e)
 
 
+def run_local_model_scout():
+    """调 local_model_scout.py：本机本地模型侦察（探测硬件 → 判断适合跑什么模型）。
+
+    与 web_intel 同等待遇：后台静默、UTF-8、失败不阻断主链。
+    只产情报 md（~/.workbuddy/模型变更日志/local_model_scout_YYYY-MM-DD.md），
+    绝不自动安装 ollama / 下载模型 / 改 models.json——是否装由萧康看情报后拍板。
+    """
+    sscript = os.path.join(SCRIPT_DIR, "local_model_scout.py")
+    if not os.path.exists(sscript):
+        log("  ⚠️ 找不到 %s，跳过本机模型侦察" % sscript)
+        return
+    exe = sys.executable or "python"
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        r = subprocess.run(
+            [exe, sscript],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, timeout=180, cwd=SCRIPT_DIR, env=env,
+        )
+        out = (r.stdout or "").strip()
+        for ln in out[-800:].splitlines():
+            log("    | " + ln[:180])
+        if r.returncode == 0:
+            log("  ✅ 本机模型侦察完成（详见 local_model_scout_*.md）")
+        else:
+            log("  ⚠️ 本机模型侦察退出码=%d，本轮情报可能不完整" % r.returncode)
+    except subprocess.TimeoutExpired:
+        log("  ⚠️ 本机模型侦察超时（>180s），本轮跳过；下轮再试")
+    except Exception as e:
+        log("  ⚠️ 本机模型侦察执行异常: %s" % e)
+
+
 def main():
     args = sys.argv[1:]
     check_only = "--check" in args
@@ -363,6 +398,10 @@ def main():
     # [5] 全网情报巡检（2026-12-14 新增·萧康拍板 A）：抓情报站找「本机未覆盖的新免费渠道」，
     #     只产情报 md 供萧康决策，绝不自动接入。失败不阻断（与深度扫描同等待遇）。
     run_web_intel()
+
+    # [6] 本机本地模型侦察（2026-12-18 新增·萧康拍板）：探测本机硬件 → 判断适合跑什么
+    #     本地模型，只产情报 md 供萧康决策，绝不自动安装/改 models.json。失败不阻断。
+    run_local_model_scout()
 
     log("=" * 58)
 
