@@ -199,6 +199,20 @@ failover_router.log  路由（请求与换模型）
 ### 常见排查
 见 `TROUBLESHOOTING.md`（实战沉淀的 30+ 条故障铁律：熔断参数、代理劫持、流式断流续传、视觉退化兜底、token 估算陷阱等）。
 
+### 🔴 推送口径：国内可直连优先（2026-12-16 萧康拍板 B · 规则本体在脚本）
+- **口径定义**：「国内」= **国内可稳定直连、不需要翻墙**（不是品牌/地理概念）；叠加「适合个人（手机号实名）· 免费额度 · OpenAI 兼容 chat 端点」四条才进主推。
+- **落地位置**（单一事实源）：`onboarding/web_intel_scan.py` → `CN_STRONG` / `CN_FOREIGN_FINGERPRINT` / `domestic_rating()` / `classify()`。
+- **四栏输出**（每日 03:00 体检产 `~/.workbuddy/模型变更日志/web_intel_YYYY-MM-DD.md`）：
+  | 栏 | 判据 | 用途 |
+  |---|---|---|
+  | 🟢 主推 | 渠道主体国内强指纹，无海外主体 | 萧康决策是否申请 key |
+  | ⏳ 待验 | 无主体指纹/仅通用套话 | 须实测 chat 直连通过才考虑，**不进主推** |
+  | 🟡 海外/不推荐 | 主体海外指纹 / 通用聚合条目 | 照样推送，**每条附「不推荐接入」理由** |
+  | ⚠️ 观望 | 来源站已判下架/不稳 | 仅备查 |
+- **主体优先铁律**：判定先看**渠道名**——名命中海外指纹即 `不可接`（例：Cloudflare Workers AI 代理 deepseek，主体仍是海外 CDN，国内直连不稳，不能因 models 里出现 deepseek 就算国内）。
+- **降噪**：纯数字/符号名（解析错位）直接丢弃；口径只有「N 个免费模型可调用」且无具体模型 → 归「待验」。
+- **防扣费**：脚本**只读网页 + 只写情报 md**，绝不自动申请 key、绝不自动入池。
+
 ### 🔴 坑点：key 探测必须双源（2026-12-11）
 - **现象**：待申请提醒把火山方舟、智谱列为"缺 key，请申请"，但用户其实早已把 `ARK_API_KEY`/`ZAI_API_KEY` 存进 `~/.workbuddy/secrets.env`。
 - **根因**：`auto_intake.py` 的 `has_key_for_label`/`find_key_for_vendor` 只翻 `models.json` 的 vendor 字段，**无视 secrets.env**——key 存在哪里没对账，导致误报。
@@ -213,6 +227,16 @@ failover_router.log  路由（请求与换模型）
 - **取代老 automation 的判定（2026-12-11）**：老「中继模型自动跟进」任务（拉 7 家目录→实测→写池→改梯队→重启）已被新流水线覆盖：拉目录/双源取 key/实测/免费闸门/收费移出/写池由 auto_intake 做，梯队+推理登记由补充文件做，重启不需要（mtime 缓存）。**两个外部 automation 现已全部 PAUSED**（「中继模型自动跟进」+「每日免费AI模型清单」）——路由体系彻底脱离 WorkBuddy 外部 automation 依赖。`http_test_chat` 已升级为返回 `(ok, is_reasoning)`，靠 max_tokens=10 时 reasoning_content 有内容+content 空判定推理型。
 - **🔴 "全网检测"的能力边界（2026-12-11，萧康拍板 A 全做）**：用户希望"免费AI全网检测+加入路由"内置到路由、不靠外部 automation。真相分两层：①**厂商目录级**（拉 PROVIDERS 7 家 `/v1/models` + 实测）——纯 Python 可做，auto_intake 已在体检链路里跑；②**全网语义搜索级**（WebSearch 搜全网限免活动）——纯路由进程做不了，且连续 5 天 0 转化、路由不消费，故停掉外部清单任务不影响目标。**不要为了"全网"二字把扫描塞进 failover_router.py 常驻进程**（会阻塞用户等待中的对话，违背 auto_heal "不在关键路径扫描"的设计哲学）。体检链路 = Windows 计划任务 `RouterAutoHeal`（每日 03:00 + 开机 AtLogOn 双触发）→ `auto_heal.py` → `intake.py --skip-wizard` → `auto_intake.py`，全程 pythonw 静默、独立于 WorkBuddy automation。
 - **每日模型变更日志（2026-12-11）**：`auto_intake.save_change_log()` 每次体检追加一条到 `~/.workbuddy/模型变更日志/YYYY-MM.md`（按月分文件，避免无限增长），记录池子总数/新增/移出/梯队登记/实测拒绝/收费拦截/目录故障；**零变更也记**（证明体检跑过、可追溯）。dry-run 与 --list 不写日志。开机触发用 `New-ScheduledTaskTrigger -AtLogOn` + `Set-ScheduledTask -Trigger @($old)+@($logon)` 追加，幂等（先查 `MSFT_TaskLogonTrigger` 是否已存在）；改完核验 State=Ready + 触发器数 + Action 未被破坏。
+- **🔴 GitHub 备用源必须走镜像回退（2026-12-17）**：`raw.githubusercontent.com` 国内直连必挂（`WinError 10054`），旧版只试一次即跳过 → GitHub-FreeToken 源连续多轮静默失败、38 张卡片从未进过情报。**实测 25 端点 22 通**，其中 `gh-proxy.com` 0.74s / `ghproxy.net` 22.8s 可用，`jsDelivr`/`kkgithub`/`gitmirror`/直连全挂。修复：`SOURCES` 条目加 `mirrors` 列表（按实测速度排序），`fetch()` 改为 `(url, timeout, mirrors, min_len)` 逐镜像尝试、命中即用、返回 `used_url`；markdown 源加防空响应判据（`min_len=500` + 内容必须含表格行 `|`），否则错误页会被当正文解析。报告来源行自动标注「🔁 经镜像: X」。
+- **🔴 `parse_markdown_table` 的 models 必须是列表（2026-12-17）**：旧版 `"models": cells[1][:200]` 存字符串，下游 `"、".join(c["models"])` 会**逐字符拆开**（`q、i、n、i、u、/、c、o、n、a、t、u、s...`），且 `MODEL_ID_HINT.findall` 识别失败导致卡片被误判（GitHub 主推从 20 条错降为 2 条）。修复：按 `[,、;|\s]+` 拆成列表（保留 `/` 路径分隔），与 `parse_cards` 输出结构对齐。**凡是 `models` 字段，一律列表，禁止字符串**。
+- **🔴 口径核验清单：高风险口径自动标黄（2026-12-17 · 铁律#34 落地）**：情报站口径不校验官方一手源，是 LongCat「每日 5000 万」事故的结构性根因。修复：新增 `HIGH_RISK_QUOTA` 正则（每日/每天/刷新/重置/清零/限时 N 天/`N 万 tokens/天`），`is_high_risk_quota()` 命中即收集到 `high_risk_notes`；产出 md 头部加「口径核验声明」，文末加「⚠️ 口径核验清单」区块（当前 53 条命中）。**仅标注提醒，不改变五桶分类**——避免把有价值的国内渠道因口径可疑而误降级。接入前仍须按铁律#34 逐条查官方 changelog/FAQ/定价页。
+- **✅ 判定精确化已落地（2026-12-17 萧康拍板「国内直连可达，这个才是我想要的」· 改为实测台账驱动）**：原「海外渠道因 detail 含 deepseek 误归 🟢 国内可接」的局限已根治。现 `web_intel_scan.py` 的可达性判据不再靠正则猜，改读**同目录 `cn_reach_measured.json` 实测台账**（25 端点 22 通/2 受限/4 断，2026-12-17 斩代理实测）：`reachable`→「🔵 海外·直连可达」（进可接名单，注明海外主体+实测日期+HTTP 码）；`limited`→「⚠️ 可达但受限（不主推）」（xplabs 需$1卡/UnoRouter 1请求/分钟）；`blocked`→「❌ 需翻墙」（Token Harbor 屏蔽大陆等）。**新增渠道只改 JSON 不改代码**（铁律#34：可达性必须来自实测）。匹配规则：ASCII 键按 `_` 词边界精确配（防 freemodel 误配 free_models），卡片名+host 双字段匹配，detail 不参与（防描述文本提到他渠道误贴标签）。`CN_STRONG` 已补「元景/yuanjing」，模型名（deepseek/kimi/glm）已拆入弱指纹 `CN_MODEL_HINTS`，不再单独作为国内主体证据。回归测试 = `模型接入/过程/_verify_domestic_rating.py`（19 用例全绿）。
+- **🔴🔴 千帆欠费事故复盘 + 两道防线（2026-12-17 萧康拍板「a+接入前一定要多方核实是否真免费或是限期、限额，要有预警机制」）**：
+  - **事故**：百度千帆曾被标「免费」接入池，实测 `official_billing` = `metered_paid`——31 个模型 `pricing` 全 >0，历史限免额度耗尽后**静默转按量扣费**（非 429 安全停），1300+ 次请求扣穿余额，最终 `403 account_overdue` 账户封账。**根因 = 接入时只测了目录 200，没核 `pricing` 字段的限额耗尽行为**（429=安全 vs 静默转计费=千帆同款病灶）。
+  - **A 三层切断（对齐百炼 12-13 先例）**：① `models.json` 移除 6 条千帆模型（备份 `models.json.bak.20261217_qianfan`）② `secrets.env` `QIANFAN_API_KEY` 注释化（附根因说明）③ `auto_intake.py` PROVIDERS qianfan 块加 `disabled: True` + `disabled_reason`（体检层闸门·防每日体检自动抓回）。**可恢复通道保留在注释里**（萧康明确不再付费）。
+  - **防线一「接入前多方核实」= `official_billing_gate(pv, mid, catalog_data)`**：机器核验目录 `pricing` 字段（**零扣费**·不发 chat 请求）优先于人工登记 `official_billing`。兼容千帆式 `pricing:{prompt,completion}` 双字段 + 其它厂商顶层 `price/input_price/output_price`；字符串价/数字/阶梯价 `[{up_to,price}...]` 三形态取最小值判定。返回 `("free"|"paid"|"unverified"|"unknown_ok", reason)`。**no_test 与 --test 双路径硬拒** `metered_paid`——官方登记为 `metered_paid` 的即使 `--test` 也不实测（防 --test 触发扣费）。单测 = `模型接入/过程/_test_billing_gate.py`（extract_pricing 四形态 / official_billing_gate 四场景 / emit_alert 合并计数·ALL PASS）。
+  - **防线二「预警机制」= `billing_alerts.json` 持久化**：`scan_billing(catalog_results, existing_ids)` 每日体检自动扫描目录 pricing。**分级警示**：池内模型（`existing_ids` 命中）标价>0 → `stock_metered`（🚨🚨 存量计费风险·千帆同款病灶·需人工复核）；池外候选标价>0 → `metered`（🚨 已拦·仅记录）。`emit_alert(kind, vendor, detail, ids)` 同日同厂商同类型合并计数、ids 截尾 20 个。实测错误体带欠费特征（`arrears/overdue/insufficient/balance/欠费/余额不足/充值`）时 `http_test_chat` 额外 `emit_alert("account_arrears")`。**预警只提醒不操作**——切不切断存量由萧康决定，AI 绝不擅自移除非用户点名的模型。
+  - **本轮真实发现**：AMD 11 条池内模型 `stock_metered`（官方目录价>0·¥3.5e-08 级别），与池内 13 条 AMD 高度重合——历史接入时未做 pricing 核验，**待萧康复核是否真免费**（AI 不擅自移出）。
 
 ---
 

@@ -136,6 +136,10 @@ SECRET_ENV_BY_VENDOR = {
     "dashscope": "DASHSCOPE_API_KEY",       # 阿里云百炼（新用户赠 1M/模型 · 90天 · 用完即停已开）
     "阿里云百炼": "DASHSCOPE_API_KEY",
     "volcengine ark": "ARK_API_KEY",
+    # 🔴 2026-12-16 补：七牛云 Conatus（萧康提供 key，api.qnaigc.com，实名 1亿/天 · 12-31 截止）
+    "qiniu": "QINIU_API_KEY",
+    "qiniu ai": "QINIU_API_KEY",
+    "七牛云": "QINIU_API_KEY",
 }
 
 def load_secret_keys():
@@ -210,6 +214,13 @@ PROVIDERS = [
         "key_vendor": "AMD Radeon Cloud",
         "guide": "AMD Radeon Cloud",
         "id_prefix": (),
+        "free_tier": "official_free_zero",  # 目录无 pricing, 官方声明免费
+        "official_billing": {
+            "kind": "official_free_zero",
+            "source": "官方 /v1/models + /usage 探针",
+            "verified": "2026-12-17",
+            "note": "pts 计量,每日 1.0 pts 上限,00:00 重置,无现金扣费,官方文档《限流》《Usage and quota》原文。"
+        },
     },
     {
         "tag": "tokenhub",
@@ -222,12 +233,26 @@ PROVIDERS = [
     },
     {
         "tag": "qianfan",
+        # 🔴 2026-12-17 彻底停用闸门（萧康拍板 A · 对齐百炼/硅基 12-13 先例）：
+        #   根因：千帆目录 31 模型全部按量计费（实测 /v2/models pricing 字段无一为 0），
+        #   历史把「千帆全线 403 时它还能 200」误读成「独立免费档」，接入后限免额度耗尽
+        #   即转按量扣费，静默扣穿账户余额 → 403 account_overdue 全账号封账。
+        #   萧康铁律「绝不再付费」→ 停用：不拉目录/不实测/不接入，每日 03:00 体检跳过。
+        #   配置保留便于将来万一重启（去掉 disabled 即可，但须先核实 pricing）。
+        "disabled": True,
+        "disabled_reason": "账户欠费封账(403 account_overdue) · 31模型全按量计费 · 历史误标免费致扣穿余额",
         "vendor_labels": ["Baidu Qianfan"],
         "catalog": "https://qianfan.baidubce.com/v2/models",
         "chat": "https://qianfan.baidubce.com/v2/chat",
         "key_vendor": "Baidu Qianfan",
         "guide": "百度千帆",
         "id_prefix": (),
+        "free_tier": "paid",   # 官方实测：全目录按量计费，无永久免费档
+        # 🔴 防线一登记：即使将来重启，目录价 >0 一律硬拒（机器核验，零扣费）
+        "official_billing": {"kind": "metered_paid",
+                             "source": "官方 /v2/models pricing 字段实测",
+                             "verified": "2026-12-17",
+                             "note": "31模型 pricing 全 >0，无免费档；限免额度耗尽即静默转按量（千帆事故元凶）"},
     },
     {
         "tag": "agnes",
@@ -272,6 +297,11 @@ PROVIDERS = [
         #   将来确认账户彻底无欠费且白名单仍免费后，去掉 disabled 即可恢复。
         "disabled": True,
         "disabled_reason": "历史 402 欠费已结清 · 白名单可能混收费档 · 11条已接入保留 · 暂停体检盲测防扣费",
+        # 🔴 防线一登记：官方定价页 $0.00 档，但白名单可能混收费档 → 机器核验兜底
+        "official_billing": {"kind": "official_free_zero",
+                             "source": "硅基流动官方定价页（部分模型 $0.00）",
+                             "verified": "2026-12-13",
+                             "note": "永久免费档；目录无pricing字段，靠白名单+人工核实"},
         "free_ids": (
             # 官方定价页标 ¥0 的对话模型（2026-09-26 口径，实测清单）
             "qwen/qwen3-8b", "qwen/qwen3.5-4b", "qwen/qwen2.5-7b-instruct",
@@ -323,6 +353,76 @@ PROVIDERS = [
             "deepseek-v4-1-flash", "deepseek-v4-flash",
         ),
     },
+    # ==================================================================
+    # 🔴 2026-12-16 七牛云 Conatus（api.qnaigc.com · 萧康提供 key 接入）
+    #   免费口径：实名认证 1亿 Token/天（零成本·限免活动，2026-12-31 23:59 截止，
+    #     到期即停、不转付费、不结转）；充值>100元 升 10亿/天 档 —— 萧康 12-13
+    #     拍板「绝不再付费」，只吃 1亿档，10亿档永不启用。
+    #   免费机制干净：额度用尽直接 429，不扣余额/资源包/积分、不自动切付费模型
+    #     —— 比百炼「赠额度按量计费」可靠（12-13 百炼事故同款偷跑扣费路径不存在）。
+    #   目录 97 款模型，仅 3 个 -free 后缀：conatus-free（实测 200 接）、
+    #     kimi-k3-free（8 通 6，时好时坏，不接）、nemotron-3-ultra-free（0/6 全挂
+    #     + nemotron 系在 router 黑名单，不接）。
+    #   暗坑：Windows 系统 curl 证书吊销检查 CRYPT_E_REVOCATION_OFFLINE →
+    #     urllib/系统 curl 连不上，router 须走 cffi 强制通道（见 CFFI_HOSTS 登记）。
+    #   限流：429 free_campaign_global_limit 双含义——
+    #     ① 平台算力满（Model resources busy）→ 等着恢复；
+    #     ② 我方 RPM 超速（rate limit reached）→ router 单模型并发 3 天然安全。
+    #   推理型：实测 reasoning_content 有值 → 进 REASONING_MODELS 三处分档（auto_intake
+    #     梯队登记会自动写 router_tier_additions.json reasoning 段，router 热读追加）。
+    # ==================================================================
+    {
+        "tag": "qiniu",
+        "vendor_labels": ["Qiniu", "Qiniu AI", "七牛云"],
+        "catalog": "https://api.qnaigc.com/v1/models",
+        "chat": "https://api.qnaigc.com/v1/chat/completions",
+        "key_vendor": "Qiniu",
+        "guide": "七牛云 Conatus（api.qnaigc.com · 限免活动 12-31 截止）",
+        "id_prefix": ("qiniu/",),
+        "free_tier": "quota",       # 限免活动型（12-31 到期即停，不会转按量计费 → 比百炼安全）
+        # 🔴 防线一登记：限额型（1亿token/天），官方确认「到期即停、不转付费、不结转」
+        "official_billing": {"kind": "official_free_zero",
+                             "source": "七牛云 Conatus 官方活动页（限免活动 12-31 截止）",
+                             "verified": "2026-12-16",
+                             "note": "限额1亿token/天 · 到期即停不转付费 · 仅 -free 后缀档"},
+        "free_ids": (
+            "qiniu/conatus-free",
+        ),
+    },
+    # ==================================================================
+    # 🔴 2026-12-17 讯飞星火 Spark Lite（spark-api-open.xf-yun.com · 萧康提供 APIPassword）
+    #   免费口径：官方定价页「Lite 0元/百万tokens · 免费使用」+ 2024-05-22 官宣
+    #     「讯飞星火 Lite API 永久免费开放」（新华网/中证网/上证报同源报道）
+    #     → 永久免费属实，无扣费路径，可放心接入。
+    #   认证：裸 `Authorization: Bearer <APIPassword>`（非 HMAC 签名；注意 APIPassword
+    #     与 MaaS 平台 ak-* 不是同一凭证，不可混用）。
+    #   端点：https://spark-api-open.xf-yun.com/v1/chat/completions（OpenAI 兼容，base_url=/v1）。
+    #   能力实测（2026-12-17）：chat 200 / stream 200 / 推理型文本 OK；
+    #     tools 字段返 500 CallCbmCntLimitError（code 10028）→ Lite 不支持 Function Call
+    #       （仅 Max/4.0Ultra 支持，官方文档原文）；图像 data URI 返 400 invalid data（code 10003）
+    #       → 纯文本模型；/v1/models 404（路由不存在，模型名 lite 官方确认）。
+    #   上下文：输入 8K / 输出 max_tokens [1,4096]；流控错误码 11201/11202/11203 按限流退避。
+    #   注意：模型名 HTTP 协议下 domain = `lite`（2024-10 后由 general 改 lite），
+    #     控制台升级后需重新领取免费包。
+    # ==================================================================
+    {
+        "tag": "xunfei",
+        "vendor_labels": ["Xunfei", "iFlytek", "讯飞", "科大讯飞"],
+        "catalog": "https://spark-api-open.xf-yun.com/v1/chat/completions",
+        "chat": "https://spark-api-open.xf-yun.com/v1/chat/completions",
+        "key_vendor": "Xunfei Spark Lite",
+        "guide": "讯飞星火 Spark Lite（spark-api-open.xf-yun.com · 永久免费）",
+        "id_prefix": ("lite",),
+        "free_tier": "free",       # 永久免费（官方定价页 0元/百万tokens，无扣费路径）
+        # 🔴 防线一登记：官方定价页 + 2024-05-22 官宣「Lite API 永久免费」
+        "official_billing": {"kind": "official_free_zero",
+                             "source": "讯飞官方定价页 + 2024-05-22 官宣（新华网同源）",
+                             "verified": "2026-12-17",
+                             "note": "0元/百万tokens · 无扣费路径 · 目录无pricing字段靠口径放行"},
+        "free_ids": (
+            "lite",
+        ),
+    },
 ]
 
 # 🔴 2026-12-13 「额度型厂商」接入开关
@@ -338,6 +438,200 @@ ROUTER_ALLOW_QUOTA_FREE = os.environ.get("ROUTER_ALLOW_QUOTA_FREE", "1") not in 
 #   DeepSeek 官方 API 官方文档明确「no free tier」，deepseek-flash 按 $0.15/$0.60 per 1M 计费。
 #   旧 FREE_PREFIXES 里误把 "deepseek-flash" 当免费档（那是官方付费档！）→ 定时炸弹，已拔除。
 NEVER_INTAKE_TAGS = {"deepseek"}
+
+# ============================================================ 🔴 2026-12-17 两道防扣费防线（萧康拍板：接入前多方核实真免费/限期/限额 + 预警机制）
+# 背景（千帆事故）：千帆「长期免费」是误标——目录 31 模型全部按量计费（pricing 字段无一为 0），
+#   历史限免额度耗尽后静默转按量扣费，扣穿账户余额 → 403 account_overdue 封账。
+#   教训：「实测 200」只证明 key 有效 + 模型能调，**不证明免费**；「名字像免费档」也不证明免费。
+#   铁律 #34（情报精准度）同样适用：免费口径必须来自官方一手源，且要区分「真免费/限期/限额」。
+# 防线一【接入前核实】：官方口径人工登记 + 机器核验（目录 pricing 字段，零扣费）
+#   每个厂商在 official_billing 登记官方一手口径（出处 + 核实日期），接入闸门强制核验：
+#     · catalog_pricing=0    → 官方目录价 0 元，真免费（可接）
+#     · catalog_pricing>0    → 官方目录价 >0，按量计费（硬拒，无论名字多像免费档）
+#     · catalog_pricing=None → 目录无 pricing 字段（如硅基/方舟/LongCat）→ 无法机器核验，
+#                              只允许官方口径=官方永久免费(0元) 的厂商盲接，其余一律进待核实队列
+#   口径三分类：真免费（永久0元）/ 限期（活动到期即停）/ 限额（每日/总量额度，耗尽即停或转计费）。
+#   ★ 限期/限额的「限额」必须确认「耗尽行为」：耗尽直接 429/403（安全）还是静默转按量（扣费元凶）。
+# 防线二【预警机制】：每日体检零扣费扫描（GET /v2/models 目录调用，不发起 chat 请求）
+#   · 官方目录价 >0 的模型 → 计费预警（写 billing_alerts.json + 控制台醒目输出）
+#   · 实测返回欠费特征（402/403 + arrears/overdue/insufficient）→ 账户欠费预警
+#   · 预警只提醒不自动操作：充值/停用由萧康本人决定（AI 绝不自动付费/充值）。
+BILLING_ALERTS_FILE = os.path.join(os.path.dirname(default_models_file()), "billing_alerts.json")
+
+# 欠费特征词（与 _ARREARAGE_HINTS 同源口径，供实测错误体识别账户级欠费）
+_BILLING_ERR_HINTS = ("arrears", "arrear", "overdue", "insufficient", "balance",
+                      "billing", "payment", "欠费", "余额不足", "充值")
+
+
+def _parse_price_num(p):
+    """pricing 字段可能是 '0.0020000000' 字符串或 [{up_to, price}, ...] 阶梯。
+    返回 (min_price_float or None, 是否解析成功)。None=无有效数字。"""
+    if p is None:
+        return None, False
+    if isinstance(p, str):
+        try:
+            return float(p), True
+        except (ValueError, TypeError):
+            return None, False
+    if isinstance(p, (int, float)):
+        return float(p), True
+    if isinstance(p, list):
+        nums = []
+        for seg in p:
+            if isinstance(seg, dict) and seg.get("price") is not None:
+                try:
+                    nums.append(float(seg["price"]))
+                except (ValueError, TypeError):
+                    pass
+        return (min(nums) if nums else None), bool(nums)
+    return None, False
+
+
+def extract_pricing(catalog_data):
+    """从目录响应提取 {model_id: (min_price or None, parsed_ok)}。
+    兼容千帆式 pricing 对象（prompt/completion 双字段 + 阶梯）与其它厂商顶层 price 字段。"""
+    out = {}
+    data = catalog_data.get("data") if isinstance(catalog_data, dict) else catalog_data
+    if not isinstance(data, list):
+        return out
+    for m in data:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        pr = m.get("pricing")
+        if pr is not None:
+            # 千帆式：prompt/completion 各取最小价，全 0 才算免费
+            vals, oks = [], False
+            for k in ("prompt", "completion"):
+                if k in pr:
+                    v, ok = _parse_price_num(pr.get(k))
+                    if ok and v is not None:
+                        vals.append(v)
+                        oks = True
+            if oks and vals:
+                out[str(m["id"])] = (min(vals), True)
+                continue
+        # 其它厂商：顶层 price / input_price / output_price
+        for k in ("price", "input_price", "output_price"):
+            if k in m:
+                v, ok = _parse_price_num(m.get(k))
+                if ok:
+                    out[str(m["id"])] = (v, True)
+                    break
+    return out
+
+
+def load_billing_alerts():
+    try:
+        with open(BILLING_ALERTS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_billing_alerts(d):
+    try:
+        with open(BILLING_ALERTS_FILE, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"  ⚠️ 预警文件写入失败（不阻断）: {e}")
+
+
+def emit_alert(kind, vendor, detail, ids=None):
+    """写一条预警到 billing_alerts.json（同日同厂商同类型合并计数）。只提醒，不自动操作。
+
+    🔴 2026-12-17 已核验豁免：若该 key 已带 `status=verified_*`（人工核验为免费/池外），
+    则不再重复计数、不再覆盖核验结论——避免每天体检刷 11 条噪音把人麻痹。
+    ★ 豁免按「厂商::类型」粒度，只豁免已核验对象；新厂商/新模型/新类型仍照常首报。
+    """
+    if not kind or not vendor:
+        return
+    d = load_billing_alerts()
+    today = time.strftime("%Y-%m-%d")
+    key = f"{vendor}::{kind}"
+    ent = d.get(key)
+    if ent and str(ent.get("status", "")).startswith("verified_"):
+        # 已核验条目：若出现「新 id」仍需提醒一次（防止核验后厂商上新模型绕开豁免）
+        new_ids = [i for i in (ids or []) if i and i not in ent.get("ids", [])]
+        if new_ids:
+            ent.setdefault("unverified_new_ids", [])
+            for i in new_ids:
+                if i not in ent["unverified_new_ids"]:
+                    ent["unverified_new_ids"].append(i)
+            ent["unverified_new_ids"] = ent["unverified_new_ids"][-20:]
+            ent["last_new"] = today
+            save_billing_alerts(d)
+        return  # 已核验 → 不累加 count、不覆盖 detail/verdict
+    ent = ent or {"vendor": vendor, "kind": kind, "count": 0,
+                  "first": today, "last": today, "detail": detail or "", "ids": []}
+    ent["count"] += 1
+    ent["last"] = today
+    ent["detail"] = detail or ent.get("detail", "")
+    if ids:
+        for i in ids:
+            if i not in ent["ids"]:
+                ent["ids"].append(i)
+        ent["ids"] = ent["ids"][-20:]
+    d[key] = ent
+    save_billing_alerts(d)
+
+
+def official_billing_gate(pv, mid, catalog_data=None):
+    """🔴 防线一：接入前官方口径核验（零扣费·不发起任何 chat 请求）。
+    返回 (verdict, reason)：
+      "free"        = 官方口径真免费，可接
+      "paid"        = 官方口径按量计费，硬拒（机器核验或官方登记二选一命中即拒）
+      "unverified"  = 无法核实（目录无 pricing + 官方口径未登记/非永久免费）→ 待核实队列
+      "unknown_ok"  = 老厂商未接入本防线（无 official_billing 登记）→ 放行，维持原行为
+    """
+    ob = pv.get("official_billing")
+    if not ob:
+        return "unknown_ok", ""
+    kind = ob.get("kind")
+    src = ob.get("source") or "?"
+    vdate = ob.get("verified") or "?"
+    # ① 机器核验优先（目录 pricing 字段是官方一手口径，零扣费）
+    if catalog_data is not None:
+        prices = extract_pricing(catalog_data)
+        pr = prices.get(str(mid))
+        if pr is not None and pr[1]:
+            v = pr[0]
+            if v is not None and v > 0:
+                return "paid", f"官方目录价 >0（¥{v}）→ 按量计费，拒绝接入 [{src} {vdate}]"
+            if v is not None and v == 0:
+                return "free", f"官方目录价 0 元 → 真免费 [{src} {vdate}]"
+    # ② 机器核验不可用 → 看官方口径登记
+    if kind == "official_free_zero":
+        # 官方定价页 0 元/百万 tokens 且无扣费路径（如讯飞 Spark Lite 永久免费）
+        return "free", f"官方口径：永久免费（0元），{ob.get('note','')} [{src} {vdate}]"
+    if kind == "metered_paid":
+        return "paid", f"官方口径：按量计费，{ob.get('note','')} [{src} {vdate}]"
+    if kind == "quota_unknown_behavior":
+        # 官方登记了限额但「额度耗尽行为」未确认（429安全停 or 静默转计费）→ 不接
+        return "unverified", f"限额额度耗尽行为未确认（可能静默转计费）[{src} {vdate}]"
+    return "unverified", "官方口径未登记或信息不全"
+
+
+def scan_billing(catalog_results, existing_ids=None):
+    """🔴 防线二：零扣费计费扫描。catalog_results = [(tag, catalog_data), ...]（本轮已拉到的目录）。
+    ★ 关键区分（千帆事故真正要防的）：
+      · 池内存量 + 官方标价>0 → `stock_metered`（存量计费风险·需人工复核是否真免费）——
+        千帆就是这样：接入时误标「免费」，实际按量计费，静默扣费到欠费封账。
+      · 池外候选 + 官方标价>0 → `metered`（候选已拦，仅记录）。
+    只提醒不自动操作：切不切断存量由萧康本人决定（AI 绝不擅自移除非用户点名的模型）。"""
+    pool = set(existing_ids or ())
+    total = 0
+    for tag, data in catalog_results:
+        prices = extract_pricing(data)
+        for mid, (v, ok) in prices.items():
+            if ok and v is not None and v > 0:
+                if mid in pool:
+                    emit_alert("stock_metered", tag,
+                               f"⚠️存量池内·官方目录价>0（¥{v}）→ 千帆同款计费风险，需复核是否真免费", [mid])
+                else:
+                    emit_alert("metered", tag, f"官方目录价 >0（¥{v}·按量计费·勿接入）", [mid])
+                total += 1
+    return total
+
 
 def find_key_for_vendor(models, vendor_label):
     """找某厂商真实 key：先 models.json（跳过 local 占位），再 secrets.env 兜底。"""
@@ -682,6 +976,10 @@ def http_test_chat(chat_url, key, model_id, timeout=20):
         if ok2:
             return True, is_reasoning2, False
 
+    # 🔴 2026-12-17 防线二：实测错误体命中欠费特征 → 写账户欠费预警（只提醒，不操作）
+    if err and any(h in err.lower() for h in _BILLING_ERR_HINTS):
+        emit_alert("account_arrears", "实测", f"实测 {model_id} 命中欠费特征：{err[:80]}", [model_id])
+
     return False, False, False
 
 
@@ -826,6 +1124,7 @@ def main():
         return
 
     added, skipped, missing_key, catalog_fail = [], 0, [], []
+    billing_catalogs = []   # 🔴 防线二：本轮已拉到的目录 (tag, data)，末端统一做零扣费计费扫描
     added_reasoning = {}   # {model_id: is_reasoning} — 🔴 2026-12-11 供梯队/推理登记
     pending_unknown = []   # (厂商label, 模型id, 原因) — 收费/未知档，登记供查阅
     log_failed = []        # 实测拒绝的模型 id（供变更日志）
@@ -853,6 +1152,18 @@ def main():
             print(f"  ⚠️  [{pv['tag']}] 目录拉取失败: {str(e)[:50]}，跳过——按既有模型继续")
             continue
         ids = [m.get("id") for m in data.get("data", data) if isinstance(m, dict) and m.get("id")]
+        billing_catalogs.append((pv["tag"], data))   # 防线二：登记目录供末端零扣费扫描
+        # 🔴 2026-12-17 防线一：接入前官方口径核验（零扣费）。预先算好 {mid: (verdict, reason)}。
+        billing_gate = {}
+        for i in ids:
+            v, reason = official_billing_gate(pv, i, data)
+            billing_gate[i] = (v, reason)
+            if v == "paid":
+                emit_alert("metered", pv["tag"], reason, [i])
+        _paid_n = sum(1 for v, _ in billing_gate.values() if v == "paid")
+        _unver_n = sum(1 for v, _ in billing_gate.values() if v == "unverified")
+        if _paid_n or _unver_n:
+            print(f"  🛡️  [{pv['tag']:10s}] 防线核验：按量计费拒 {_paid_n} / 待核实 {_unver_n}（官方口径+目录价，零请求）")
         new = [i for i in ids if i not in existing_ids]
         if not new:
             print(f"  ·   [{pv['tag']:10s}] 目录 {len(ids)} 个，无新增")
@@ -862,11 +1173,14 @@ def main():
             #   精确白名单确认免费」的模型；其余一律不接（宁可少接，不误接收费档）。
             #   旧版用 is_excluded（只挡黑名单）→ 把 tokenhub/volcengine 等目录里的
             #   按量计费模型盲接进 models.json，哪天被路由到就扣费（比实测扣费更隐蔽）。
-            kept = [i for i in new if is_free_for_vendor(i, pv) is True]
-            not_verified = [i for i in new if is_free_for_vendor(i, pv) is not True]
+            # 🔴 2026-12-17 防线一硬拒：官方口径核验 = paid/unverified 的一律不接（即使白名单命中）。
+            kept = [i for i in new if is_free_for_vendor(i, pv) is True
+                    and billing_gate.get(i, ("unknown_ok", ""))[0] in ("free", "unknown_ok")]
+            not_verified = [i for i in new if i not in kept]
             for i in not_verified:
-                pending_unknown.append((pv.get("label") or pv.get("guide", pv["tag"]), i,
-                                        "未验证免费（默认不实测，不接）"))
+                _bv, _br = billing_gate.get(i, ("unknown_ok", ""))
+                _why = _br or "未验证免费（默认不实测，不接）"
+                pending_unknown.append((pv.get("label") or pv.get("guide", pv["tag"]), i, _why))
             excluded_n = len(not_verified)
             for i in kept:
                 models.append({**_base_entry(pv, i), "id": i, "apiKey": key})
@@ -880,8 +1194,12 @@ def main():
         # 🔴 2026-12-13 免费闸门升级为「按厂商判定」：
         #   旧全局前缀匹配会串台（qwen3-8b 硅基免费/百炼收费），新 is_free_for_vendor
         #   用本厂商 free_ids 精确白名单，杜绝跨厂商误判。
-        free_new = [i for i in new if is_free_for_vendor(i, pv) is True]
+        # 🔴 2026-12-17 防线一：官方口径 = metered_paid 硬拒（即使 --test 也不实测官方确认按量计费档）
+        _paid_gate = [i for i in new if billing_gate.get(i, ("unknown_ok", ""))[0] == "paid"]
+        free_new = [i for i in new if is_free_for_vendor(i, pv) is True and i not in _paid_gate]
         paid_rejected = [i for i in new if is_free_for_vendor(i, pv) is False]
+        for i in _paid_gate:
+            log_paid_rejected.append(i)
         log_paid_rejected += paid_rejected
         for i in paid_rejected:
             pending_unknown.append((pv.get("label") or pv.get("guide", pv["tag"]), i, "付费档，不接入"))
@@ -967,6 +1285,10 @@ def main():
     all_pv = PROVIDERS + CANDIDATE_FREE_VENDORS
     seen_labels = set()
     for pv in all_pv:
+        # 🔴 2026-12-17：主动停用的厂商（千帆/百炼/硅基）不进「缺 key 待申请」队列——
+        #   它们是「有 key 但主动停用」，列进去每天误导去申请 key，与事实相反。
+        if pv.get("disabled"):
+            continue
         label = pv.get("label") or pv.get("guide", "")
         # key_vendor 是匹配 models.json vendor 的字段；PROVIDERS 用它，候选厂商也用它
         kv = pv.get("key_vendor", "")
@@ -1008,6 +1330,39 @@ def main():
         for pv in missing_key:
             print(f"     - {pv['guide']:24s} → 见 onboarding/PROVIDERS.md「{pv['guide']}」")
         print("     申请到 key 后跑 onboarding/key_setup.py 填入，下次调用即自动扫描接入。")
+
+    # 🔴 2026-12-17 防线二：零扣费计费预警汇总（目录调用不产生请求费用，dry-run 也报告）
+    try:
+        n_alert = scan_billing(billing_catalogs, {m.get("id") for m in models})
+        alerts_all = load_billing_alerts()
+        def _unverified(e):  # 已人工核验的对象不再刷屏，但新 id 仍单列提醒
+            return not str(e.get("status", "")).startswith("verified_")
+        stock = [e for e in alerts_all.values() if e.get("kind") == "stock_metered" and _unverified(e)]
+        cand = [e for e in alerts_all.values() if e.get("kind") == "metered" and _unverified(e)]
+        verified_n = sum(1 for e in alerts_all.values()
+                         if e.get("kind") == "stock_metered"
+                         and str(e.get("status", "")).startswith("verified_"))
+        if stock:
+            print(f"\n  🚨🚨 存量计费风险预警（{len(stock)} 家·池内模型官方标价>0·千帆同款病灶·请逐家复核）：")
+            for e in stock:
+                print(f"     - {e['vendor']} ×{e['count']}：{e.get('detail','')}")
+                print(f"       ids: {', '.join(e.get('ids', [])[:15])}")
+        if verified_n:
+            print(f"\n  ✅ 已核验豁免：{verified_n} 家存量预警已人工核验为免费档，不再重复刷屏"
+                  f"（新模型仍会单独提醒）→ {BILLING_ALERTS_FILE}")
+        # 已核验条目若冒出新 id（厂商上新），单独醒目提醒——豁免不能被新模型钻空子
+        new_ids_alert = [(e.get("vendor"), e.get("unverified_new_ids", []))
+                         for e in alerts_all.values() if e.get("unverified_new_ids")]
+        if new_ids_alert:
+            print(f"\n  🆕 已核验厂商出现新模型（未核验·需复核是否免费）：")
+            for v, ids in new_ids_alert:
+                print(f"     - {v}: {', '.join(ids)}")
+        if cand and n_alert:
+            print(f"\n  🚨 候选计费预警（池外·已拦 · 本轮新增 {n_alert} 条）→ {BILLING_ALERTS_FILE}")
+        if not alerts_all and billing_catalogs:
+            print(f"\n  🛡️  计费预警扫描：{len(billing_catalogs)} 家目录零请求核验，未见按量计费模型")
+    except Exception as _be:
+        print(f"  ⚠️ 计费预警扫描异常（不阻断）: {_be}")
 
     # 🔴 2026-12-11 每日模型变更日志：dry-run/--list 不写；其余每次体检都追加一条。
     if not dry and "--list" not in sys.argv:

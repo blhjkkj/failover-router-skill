@@ -16,7 +16,10 @@ auto_heal.py —— 后台定时自愈：模型池保鲜 + 中继保活（对用
                 ├─ 有 key 的模型 < 5 条（池子快空了）
                 └─ 状态文件不存在（首次运行）
               深度扫描 = 调 intake.py --skip-wizard（起服务 + 全量实测接入新模型）
-        [3] 全程写 auto_heal.log（5MB 轮转），可追溯
+        [4] 待申请免费模型提醒（把 auto_intake 写盘的 pending_key_models.json 转成醒目提醒 md）
+        [5] 全网情报巡检（2026-12-14 新增）：调 web_intel_scan.py 抓情报站，
+              找「本机未覆盖的新免费渠道」→ 产情报 md 供萧康决策（绝不自动接入）
+        [6] 全程写 auto_heal.log（5MB 轮转），可追溯
 
 为什么这样设计：
     - 「当场自愈」会把扫描+实测（几十秒~几分钟）塞进用户等回答的关键路径，越修越慢。
@@ -263,6 +266,40 @@ def report_pending_key_models():
         log("  ⚠️ 待申请提醒生成失败: %s" % e)
 
 
+def run_web_intel():
+    """调 web_intel_scan.py：全网情报巡检（找本机未覆盖的新免费渠道）。
+
+    与深度扫描同等待遇：后台静默、UTF-8、失败不阻断主链。
+    只产情报 md（~/.workbuddy/模型变更日志/web_intel_YYYY-MM-DD.md），
+    绝不自动把新渠道写进 models.json——是否申请 key 由萧康看情报后拍板。
+    """
+    wscript = os.path.join(SCRIPT_DIR, "web_intel_scan.py")
+    if not os.path.exists(wscript):
+        log("  ⚠️ 找不到 %s，跳过情报巡检" % wscript)
+        return
+    exe = sys.executable or "python"
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        r = subprocess.run(
+            [exe, wscript],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, timeout=180, cwd=SCRIPT_DIR, env=env,
+        )
+        out = (r.stdout or "").strip()
+        # 只留尾部关键行（每源统计 + 落盘路径），避免日志爆炸
+        for ln in out[-800:].splitlines():
+            log("    | " + ln[:180])
+        if r.returncode == 0:
+            log("  ✅ 情报巡检完成（详见 web_intel_*.md）")
+        else:
+            log("  ⚠️ 情报巡检退出码=%d，本轮情报可能不完整" % r.returncode)
+    except subprocess.TimeoutExpired:
+        log("  ⚠️ 情报巡检超时（>180s），本轮跳过；下轮再试")
+    except Exception as e:
+        log("  ⚠️ 情报巡检执行异常: %s" % e)
+
+
 def main():
     args = sys.argv[1:]
     check_only = "--check" in args
@@ -322,6 +359,10 @@ def main():
 
     # [4] 待申请免费模型提醒（每天体检都刷新，主动告知用户可申请扩充免费池）
     report_pending_key_models()
+
+    # [5] 全网情报巡检（2026-12-14 新增·萧康拍板 A）：抓情报站找「本机未覆盖的新免费渠道」，
+    #     只产情报 md 供萧康决策，绝不自动接入。失败不阻断（与深度扫描同等待遇）。
+    run_web_intel()
 
     log("=" * 58)
 
