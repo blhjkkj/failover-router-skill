@@ -13,6 +13,13 @@ web_intel_scan.py —— 免费模型「情报站巡检」（全网搜索班底�
 设计边界（与 failover-router 防扣费铁律一致）：
     - 只读网页 + 只写情报 md，**绝不**自动把新渠道写进 models.json / 改 auto_intake。
       新渠道是否接入 = 萧康看情报 md 后人工拍板（申请 key → 写 key → intake 实测）。
+    - 🔴 2026-12-18 萧康拍板 A+（去重根治 + 防扣费门禁）：
+      ① 已接入渠道按「中英别名双向」去重（models.json 的 vendor 是英文，情报站卡片是中文，
+         此前双向对不上导致七牛/讯飞/美团等已接入渠道天天混进待决策名单）；
+      ② 「免费」≠「不扣费」——命中按量计费/单价/资源包/欠费/超出收费的卡片一律挂
+         ⚠️计费待核实 门禁 + 单列「💰 计费核实清单」，接入前须官方定价页原文核实
+         免费额度是模型级还是账户级、额度用完是否自动转按量扣费（百度千帆被扣近 30 元教训）；
+      ③ 已切断渠道（千帆/百炼·欠费封禁）标 ⛔ 备查但**不硬屏蔽**——真免费仍可推荐，重开须先核实计费。
     - 单源失败（超时/被墙/断连）只记跳过，不崩整条链（供 auto_heal 后台静默调用）。
     - 直连不走系统代理（斩代理铁律）；User-Agent 常规浏览器。
 
@@ -69,10 +76,75 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 # 命中任一 = 该渠道「本机已覆盖/已知」，不进新渠道清单（仍进「已知渠道速览」备查）
 KNOWN_VENDOR_HINTS = [
     "siliconflow", "硅基", "nvidia", "amd", "tokenhub", "tencent", "腾讯",
-    "qianfan", "百度", "百帆", "agnes", "dashscope", "百炼", "阿里", "通义", "千问办公",
-    "volcengine", "火山", "智谱", "z.ai", "zai", "bigmodel", "商汤", "sensenum", "sensenova",
+    "qianfan", "百度", "千帆", "dashscope", "百炼", "阿里", "通义", "千问",
+    "volcengine", "火山", "方舟", "doubao", "豆包", "智谱", "z.ai", "zai",
+    "bigmodel", "商汤", "sensenum", "sensenova",
     "openrouter", "groq",  # 情报站常客，登记进已知（暂不接但已知晓，避免每日刷屏）
+    # 🔴 2026-12-18 修（去重漏排根治·萧康拍板 A+）：models.json 的 vendor 是英文标签，
+    #   情报站卡片名是中文，双向对不上 → 已接入渠道天天混进「待决策」名单。
+    #   此处补齐「中文名 + 英文 id 别名」双向，命中任一即归「已知渠道」，不重复推送。
+    "七牛", "qiniu", "qnaigc", "conatus",
+    "讯飞", "xunfei", "xfyun", "spark", "星火",
+    "美团", "meituan", "longcat",
+    "阶跃", "stepfun",
 ]
+
+# ⛔ 已切断渠道（欠费封禁/主动停用，已移出 models.json 池）→ 不进可接名单，只在「已知渠道」标 ⛔ 备查。
+#   萧康口径（2026-12-18）：**不硬切断推送**——若某渠道确有真正免费模型，仍要推荐；
+#   但必须先摸清计费规则、确认不扣费。此处标注的是「历史上因欠费/扣费已切断」的渠道，
+#   出现时一律加 ⛔ 标记 + 提示「重开须先核实计费口径」，绝不静默推送。
+CUTOFF_VENDORS = {
+    "qianfan": "百度千帆（12-17 账号级欠费封禁 account_overdue，已移出池）",
+    "千帆": "百度千帆（12-17 账号级欠费封禁 account_overdue，已移出池）",
+    "百度": "百度千帆（12-17 账号级欠费封禁 account_overdue，已移出池）",
+    # 🔴 2026-12-18：阿里云百炼**已解除切断**（萧康结清欠费 + 已开「用完即停」+
+    #   确认 qwen4-max / qwen4-35b-a3b 两条有额度 → 按白名单单点准入接回）。
+    #   故 dashscope/百炼/阿里/通义 已从此表移除，不再标 ⛔；
+    #   但仍留在 HYBRID_BILLING 表里标 ⚡（混合计费风险依旧，新模型须先核实额度）。
+}
+
+
+def cutoff_reason(name):
+    """渠道名命中「已切断」表 → 返回切断原因；否则 None。"""
+    low = str(name).lower()
+    for k, why in CUTOFF_VENDORS.items():
+        if k in low or k in str(name):
+            return why
+    return None
+
+
+# ⚡ 混合计费平台（免费额度 + 按量付费共存，额度用完自动转扣费）
+#   萧康口径（2026-12-18）：此类平台**不主动实测**（避免在欠费账户上扣费），
+#   推送时标 ⚡ + 提示"需先在控制台核实免费额度模型清单，确认有免费额度再接"。
+#   与 CUTOFF_VENDORS（已切断）的区别：混合平台本身没有欠费/封禁，只是计费模式混合。
+#   🔴 百炼官方一手源（help.aliyun.com/model-studio/new-free-quota，2026-12-18 核实）关键口径：
+#      · 免费额度 = **单模型级** 100 万 Token，各模型独立、不互通（快照版本也算独立模型）
+#      · 有效期 90 天（开通/模型发布/申请通过三者较晚起算），不用也计时，到期作废不补发
+#      · 仅华北2（北京）地域有额度；仅抵扣实时推理（Batch/调优/部署不抵扣）
+#      · 须用通用 sk- 密钥（sk-sp 专属密钥不消耗免费额度）
+#      · 🔴 **「免费额度用完即停」默认关闭** → 额度耗尽后自动转按量扣费（这是被扣 30 元的真凶）
+#        开启后额度耗尽返回 403 AllocationQuota.FreeTierOnly，**不扣费**。接入前必须先在控制台开启。
+#      · 官方已下架免费额度 385 个模型（qwen-max/plus/turbo/flash 系、deepseek-v3.2/v4-pro、
+#        kimi-k3、qwen3.7-max/flash、qwen3.8-max-0902 等）——别再按旧攻略接这些。
+HYBRID_BILLING = {
+    # 🔴 2026-12-18 更新：百炼已开「用完即停」并接回 2 条（dashscope/qwen4-max、
+    #   dashscope/qwen4-35b-a3b）。⚡ 仍保留——新模型接入前照样要先核实额度条。
+    "dashscope": "阿里云百炼（混合计费：单模型 100 万 Token/90 天；已开「用完即停」，额度耗尽 403 不扣费；12-18 已接回 qwen4-max / qwen4-35b-a3b，其余模型须先核实额度）",
+    "百炼": "阿里云百炼（混合计费：单模型 100 万 Token/90 天；已开「用完即停」，额度耗尽 403 不扣费；12-18 已接回 qwen4-max / qwen4-35b-a3b，其余模型须先核实额度）",
+    "阿里": "阿里云百炼（混合计费：单模型 100 万 Token/90 天；已开「用完即停」，额度耗尽 403 不扣费；12-18 已接回 qwen4-max / qwen4-35b-a3b，其余模型须先核实额度）",
+    "通义": "阿里云百炼（混合计费：单模型 100 万 Token/90 天；已开「用完即停」，额度耗尽 403 不扣费；12-18 已接回 qwen4-max / qwen4-35b-a3b，其余模型须先核实额度）",
+    "qianfan": "百度千帆（混合计费：部分模型有免费额度，超出按量扣费）",
+    "千帆": "百度千帆（混合计费：部分模型有免费额度，超出按量扣费）",
+    "百度": "百度千帆（混合计费：部分模型有免费额度，超出按量扣费）",
+}
+
+def hybrid_billing_note(name):
+    """渠道名命中「混合计费」表 → 返回计费说明；否则 None。"""
+    low = str(name).lower()
+    for k, why in HYBRID_BILLING.items():
+        if k in low or k in str(name):
+            return why
+    return None
 
 
 def known_out_dir():
@@ -326,10 +398,17 @@ def run(dry_run=False):
         "> ⚠️ **口径核验声明（铁律#34，2026-12-17 起）**：本文件所有「免费额度/每日额度/有效期/上下文/输出上限」口径",
         "> 均来自第三方情报站原文，**未经官方一手源核实**。其中「每日/每天/刷新/重置/限时 N 天」类**高风险口径**",
         "> 已在文末「⚠️ 口径核验清单」单列，**接入前必须先按官方 changelog/FAQ/定价页原文核实**，禁止直接采信。",
+        "> 💰 **防扣费门禁（2026-12-18 起）**：情报站的「免费」**不等于不扣费**。命中「按量计费/单价/资源包/欠费/超出收费」",
+        "> 等计费细则的卡片已挂 ⚠️**计费待核实** 标签并单列文末「💰 计费核实清单」——接入前必须确认：免费额度是",
+        "> **模型级还是账户级**、额度用完**是否自动转按量扣费**、单价多少、是否需绑卡，四条全过才可接入。",
+        "> （教训：百度千帆卡片写「新用户免费」，实际免费额度是模型级，混入无额度模型即按量计费，被扣近 30 元。）",
+        "> 🟢 已接入渠道（含七牛/讯飞/美团/火山方舟等）已按中英别名去重，**不再重复出现在待决策名单**；",
+        "> ⛔ 已切断渠道（千帆/百炼·欠费封禁）在「已知渠道速览」标 ⛔ 备查，**不硬屏蔽**——若确有真免费模型，仍可推荐，但重开须先核实计费。",
         "> ⚠️ 本文件只作参考，**不自动接入**——是否申请 key / 加进白名单由萧康拍板。",
         "",
     ]
     high_risk_notes = []  # 高风险口径卡片（仅标注提醒，不改变五桶分类）
+    payment_notes = []    # 🔴 2026-12-18 计费风险卡片（挂 ⚠️ 门禁，接入前须官方核实计费）
     for src in SOURCES:
         is_md = src["kind"] == "markdown"
         ok, text, used = fetch(src["url"], mirrors=src.get("mirrors"),
@@ -354,6 +433,11 @@ def run(dry_run=False):
              "skip": skipped, "foreign": foreign}[b].append(c)
             if is_high_risk_quota(c):  # 仅标注提醒，不改变分类
                 high_risk_notes.append((src["name"], c))
+            pr = payment_risk(c)
+            if pr:  # 命中计费疑点 → 挂门禁（不改变分类，只加标注）
+                c["_payment_risk"] = pr[1]
+                c["_payment_level"] = pr[0]
+                payment_notes.append((src["name"], c))
         report_lines += [
             "## %s" % src["name"],
             "- 来源：%s（%s）%s" % (src["url"], src["desc"], src_used),
@@ -369,6 +453,12 @@ def run(dry_run=False):
                 # 2026-12-17 精确化：主推栏内区分 🟢 国内可接 / 🔵 海外渠道·国内直连可达
                 tag = "🔵 海外·直连可达" if c.get("domestic") == "海外可达" else "🟢 国内可接"
                 line = "- **%s** [%s]" % (c["name"], tag)
+                # 🔴 2026-12-18 计费核实门禁：命中计费疑点 → 标 ⚠️，接入前必须官方核实（防千帆式扣费）
+                if c.get("_payment_risk"):
+                    if c.get("_payment_level") == "hard":
+                        line += " ｜ ⚠️**计费待核实·按量计费疑点**（命中「%s」→ 申请前须查官方定价页原文，确认免费额度是模型级还是账户级、额度用完是否按量扣费、单价多少）" % c["_payment_risk"]
+                    else:
+                        line += " ｜ ⚠️**计费待核实·额度型疑点**（命中「%s」→ 卡片只说赠送/额度，未说明用完是否自动转按量扣费，须官方核实）" % c["_payment_risk"]
                 if c.get("domestic_reason"):
                     line += " ｜ %s" % c["domestic_reason"]
                 if models:
@@ -441,7 +531,23 @@ def run(dry_run=False):
                 if key in seen_k:
                     continue
                 seen_k.add(key)
-                line = "- %s" % c["name"]
+                # 🔴 2026-12-18：已切断渠道标 ⛔；⚡ 混合计费平台另标（两者可同时命中，合成一行不重复措辞）
+                cr = cutoff_reason(c["name"])
+                hb = hybrid_billing_note(c["name"])
+                marks = []
+                if cr:
+                    marks.append("⛔")
+                if hb:
+                    marks.append("⚡")
+                if marks:
+                    parts = []
+                    if cr:
+                        parts.append("已切断·仅供备查 → %s" % cr)
+                    if hb:
+                        parts.append("混合计费 → %s；接入前须先查官方免费额度模型清单 + 开启「用完即停」，不主动实测" % hb)
+                    line = "- %s **%s**（%s）" % ("".join(marks), c["name"], " ｜ ".join(parts))
+                else:
+                    line = "- %s" % c["name"]
                 if c.get("detail"):
                     line += " ｜ %s" % re.sub(r"\s+", " ", c["detail"])[:100]
                 report_lines.append(line)
@@ -480,6 +586,39 @@ def run(dry_run=False):
             seen_hr.add(key)
             models = "、".join(c["models"]) if c.get("models") else ""
             line = "- **%s** ｜ %s" % (c["name"], sname)
+            if models:
+                line += " ｜ 模型: %s" % models
+            if c.get("detail"):
+                line += " ｜ 口径: %s" % re.sub(r"\s+", " ", c["detail"])[:120]
+            report_lines.append(line)
+        report_lines.append("")
+
+    # 🔴 2026-12-18 计费核实清单（防扣费·萧康拍板 A+）：文末单列所有命中计费细则的卡片，
+    #   接入前必须先按官方定价页原文核实——免费额度是模型级还是账户级？额度用完是否按量扣费？
+    #   历史事故：百度千帆卡片写「新用户免费」，实际免费额度是模型级，白名单混入无额度模型即按量计费，
+    #   累计被扣近 30 元后账号级欠费封禁（403 account_overdue）。
+    if payment_notes:
+        n_hard = sum(1 for _, c in payment_notes if c.get("_payment_level") == "hard")
+        n_soft = len(payment_notes) - n_hard
+        report_lines += [
+            "---",
+            "## 💰 计费核实清单（⚠️ 防扣费门禁 · 接入前必须官方定价页原文核实）",
+            "- 命中计费疑点的卡片共 **%d** 条（🔴 确定按量计费 %d 条 ｜ 🟡 额度型疑点 %d 条）。" % (len(payment_notes), n_hard, n_soft),
+            "- 🔴 **萧康铁律（2026-12-18）**：情报站的「免费」二字**不等于不扣费**。接入前必须逐条核实：",
+            "  ① 免费额度是**模型级**还是**账户级**？② 额度用完后**是否自动转按量扣费**（有无额度用尽即停的开关）？",
+            "  ③ 单价多少？④ 是否需绑卡？——四条全部确认「不扣费」才可接入。",
+            "  **百度千帆已被扣近 30 元**（模型级免费额度混入按量计费模型→欠费封禁），这是血的教训。",
+            "",
+        ]
+        seen_pm = set()
+        for sname, c in payment_notes:
+            key = (sname, c["name"].lower())
+            if key in seen_pm:
+                continue
+            seen_pm.add(key)
+            models = "、".join(c["models"]) if c.get("models") else ""
+            lvl = "🔴 按量疑点" if c.get("_payment_level") == "hard" else "🟡 额度疑点"
+            line = "- %s **%s** ｜ %s ｜ 命中: `%s`" % (lvl, c["name"], sname, c.get("_payment_risk", ""))
             if models:
                 line += " ｜ 模型: %s" % models
             if c.get("detail"):
@@ -561,6 +700,50 @@ def is_high_risk_quota(c):
     """命中高风险口径（每日/刷新/限时 N 天等）→ True。接入前须官方一手源核实。"""
     blob = c.get("detail", "") + " " + " ".join(c.get("models", []))
     return bool(HIGH_RISK_QUOTA.search(blob))
+
+
+# 🔴 2026-12-18 计费核实门禁（萧康拍板 A+ · 百度千帆被扣近 30 元事故驱动）
+#   事故复盘：千帆卡片写「新用户免费额度」，实际免费额度是**模型级**——白名单里混入
+#   无免费额度的模型，实测即按量计费（¥0.002/千token），账户余额被扣到负 → 403 account_overdue。
+#   情报站卡片天然只写「免费」，**从不写计费细则**，所以每条可接卡片都必须挂门禁：
+#   命中「按量/计费/资源包/充值/欠费/小数单价(¥0.002)/元每千token」等计费特征 → 标 ⚠️，
+#   接入前必须先查官方定价页原文核实，禁止直接采信「免费」二字。
+PAYMENT_RISK = re.compile(
+    r"(按量|计费|后付费|预付费|资源包|充值|欠费|余额|扣费|扣款|代金券|优惠券|"
+    r"试用期|试用\s*\d+\s*天|超出.{0,8}(收费|按量|计费)|超额.{0,8}(收费|按量|计费)|"
+    r"[¥￥]\s*0?\.\d+|"                               # ¥0.002 小数单价 = 按量计费铁证（¥0/¥0.0 不命中）
+    r"[¥￥]\s*[1-9]\d*|"                              # 非零金额（¥1/¥0.5 起；¥0 归豁免）
+    r"[1-9]\d*(\.\d+)?\s*元\s*/\s*(千|百万|万|[kKmM]|千\s*tokens?|M\s*tokens?)|"  # 非零单价（0元/免费不命中）
+    r"元\s*每\s*(千|百万|万)|"
+    r"(tokens?|t)\s*/\s*元)", re.I)
+
+# 🔴 额度型软信号：卡片只写「赠送/新用户/体验/绑卡」，**没说用完怎么办**——
+#   这正是千帆的坑：写「赠送 100 万 tokens」，实际是模型级额度，用完自动转按量扣费。
+#   命中软信号 → 不是「确定扣费」，而是「额度型·用完是否扣费未知」，同样必须官方核实。
+PAYMENT_SOFT = re.compile(
+    r"(赠送|注册即送|即送|免费额度|免费\s*\d+\s*(万|亿)?\s*(tokens?|t)|体验金|"
+    r"绑卡|绑定.{0,4}(卡|信用卡)|信用卡|银行卡|实名认证|需实名|预付费)", re.I)
+
+
+def payment_risk(c):
+    """计费风险检测，返回 (level, keyword)：
+      - "hard"（确定按量计费/单价/资源包/欠费/超出收费）→ 一定按量扣费，必须官方核实；
+      - "soft"（赠送/新用户/体验/绑卡等额度型信号）→ 用完是否自动转按量未知，同样须核实；
+      - None → 无计费特征，或卡片明确承诺「永久免费/长期免费/0元」。
+    注意：情报站不写计费细则，无命中 ≠ 一定免费；命中 = 一定有计费疑点。
+    🔴 2026-12-18 二修：卡片明确写「永久免费/长期免费/免费使用/0 元」→ 视为明确承诺，
+      不再打 soft 疑点（否则「永久免费 100 万/天」这种真免费也会被误标）。
+      但 hard（按量/单价/超出收费/资源包）优先，永久免费 + 超出按量 = 仍按量。"""
+    blob = c.get("detail", "") + " " + " ".join(c.get("models", []))
+    m = PAYMENT_RISK.search(blob)
+    if m:
+        return "hard", m.group(0)
+    if re.search(r"永久免费|长期免费|终身免费|免费使用|0\s*元|\$0\b", blob, re.I):
+        return None
+    m = PAYMENT_SOFT.search(blob)
+    if m:
+        return "soft", m.group(0)
+    return None
 MODEL_ID_HINT = re.compile(
     r"(glm[-\w.]*|qwen[-\w.]*|deepseek[-\w.]*|doubao[-\w.]*|kimi[-\w.]*|llama[-\w.]*|"
     r"nemotron[-\w.]*|ernie[-\w.]*|gpt-oss[-\w.]*|gemma[-\w.]*|spark[-\w.]*)", re.I)
