@@ -35,6 +35,7 @@ SSL_CTX = ssl.create_default_context()
 SSL_CTX.check_hostname = False
 SSL_CTX.verify_mode = ssl.CERT_NONE
 from datetime import datetime, timedelta
+import datetime as _dt  # noqa: E402  (闸一/闸二 helper 用 _dt.date.today()，上提至顶部避免运行期隐患)
 
 # ⚠️ 关键修复（2026-10-04）：禁用一切系统/环境代理。
 # WorkBuddy 会向其子进程注入 HTTP_PROXY/HTTPS_PROXY=127.0.0.1:55873（它自己的内部流量隧道，
@@ -118,7 +119,7 @@ TIER_TEMPLATE = [
      # 🔴 2026-10-15 14:20 Qwen3.8-Flash-Next / DeepSeek-V4-Flash-Vision-Exp 下沉 T2 队首
      #   （今日 1成9断流 / 4成8断流，且两次拖满 120s 硬顶 → 每次烧光 worker 配额拖死 16 池）
      "glm-5.2",                              # 商汤通道，2.5~13.9s ✅ 多轮稳定（中文强）
-     "agnes-2.0-flash",                      # 4.60s ✅ agnes 系列最老款，压 T1 末位
+     # 🔴 2026-12-10 萧康拍板：agnes-2.0-flash 移除（收费/退役，不在免费名单）
      "nvidia/nemotron-3-ultra-550b-a55b",    # 5.46s ✅ 1M 上下文，长文主力
      # 🔴 2026-10-10 10:20 新增：TokenHub 复活 7 款（推理型，实测 200）
      "MiMo-V2.6-Flash",                      # 1.2s TokenHub MiMo V2.6 Flash 高速
@@ -127,10 +128,7 @@ TIER_TEMPLATE = [
      "nvidia/nemotron-3-super-120b-a12b",        # 0.65s ✅ NVIDIA 新主力 MoE A12B（比 550b ultra 快 8 倍）
      # 🔴 2026-10-12 10:00 新增（每日跟进 automation 实测 200 稳定）
      "openai/gpt-oss-20b",                       # 1.89s ✅ NVIDIA GPT-OSS-20B reasoning
-     "agnes-2.5-pro-alpha",                      # 0.77s ✅ Agnes 2.5 Pro Alpha
-     "agnes-2.5-pro-beta",                       # 0.64s ✅ Agnes 2.5 Pro Beta
-     # 🔴 2026-10-15 10:00 新增（每日跟进 automation 实测 200 稳定）
-     "agnes-3.0-pro",                            # 1.0s  ✅ Agnes 3.0 Pro（推理型，新档）
+     # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-alpha/beta/3.0-pro 移除（收费档，按原价计费）
      # 🔴 2026-10-16 10:00 新增（每日跟进 automation 实测 200 稳定）
      "stepfun-ai/step-5-preview",                # 4.56s ✅ NVIDIA 上的阶跃 Step 5 Preview（P0 大事件：600B MoE · 1M 上下文 · AA 开源前三 · WorkBuddy 独家限免至 10-25）
      "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",  # 1.39s ✅ NVIDIA Nemotron-3.5-Super-VL-120B-A12B（视觉语言 MoE 新旗舰，比 nemotron-3-super-120b 快且支持视觉）
@@ -199,7 +197,7 @@ TIER_TEMPLATE = [
      "glm-5.3-flash",                         # TokenHub GLM-5.3-Flash（512 复测 4.98s，GLM 自述 content + finish_reason stop；推理型）
      "deepseek-v4.1-flash",                   # TokenHub DeepSeek V4.1 Flash（512 复测 1.58s，content 有效 + reasoning_content；推理型）
      # 🔴 2026-11-21 10:00 新增（每日跟进 automation 实测 200 稳定；推理型，T2 末位观察）
-     "agnes-2.5-pro-theta",                   # Agnes 2.5 Pro Theta（512 复测 1.57-7.08s，content 有效 + reasoning_content 151-344 字；推理型，Agnes 新档）
+     # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-theta 移除（收费档，按原价计费）
      # 🔴 2026-12-02 10:00 新增（每日跟进 automation 实测 200 稳定；三模型均推理型，T2 末位观察）
      "step-5",                                # TokenHub Step 5 正式版（12-01 入目录取代 step-5-preview，P0 换向；中文 2.6s/47字/rl=218；推理型；1M 上下文·支持视觉）
      "lingdt-3.0-flash",                      # 百度千帆 ERNIE LingDT 3.0 Flash（千帆 403 大环境下唯一 200 新档；中文 1.3s/60字/rl=81；推理型）
@@ -218,9 +216,9 @@ TIER_TEMPLATE = [
     #   stepfun-ai/step-5-preview，已在 T1 队尾；无前缀的旧名永远匹配不上任何模型）
     ["MiniCPM5-2B",                          # 🔴 2026-10-10 AMD 网络阻断
      "MiMo-V2.6-Flash",                      # 🔴 2026-10-10 AMD 网络阻断
-     "agnes-3.0-flash",                      # 🔴 2026-10-10 agnes 网络阻断
-     "agnes-2.5-pro",                        # 🔴 2026-10-10 agnes 网络阻断
-     "agnes-2.5-flash",                      # 🔴 2026-10-10 agnes 网络阻断
+     "agnes-3.0-flash",                      # 🔴 2026-10-10 agnes 网络阻断；12-10 解禁（官方全免费档，进 PROMO_BOOST 前列）
+     # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro 移除（收费档，按原价计费）
+     "agnes-2.5-flash",                      # 🔴 2026-10-10 agnes 网络阻断（注：2026-11-30 退役档，当前仍可调用）
      # （agnes-2.0-flash 2026-10-16 19:40 删 T3 重复：已在 T1 末位正常梯队）
      # 🔴 2026-10-15 19:00 移除 hy-mt2-lite/plus/pro（原 10-13 移入 T3 的翻译模型）
      #   实锤：多轮对话中复读上一条 assistant 消息/队列状态，答非所问
@@ -243,7 +241,25 @@ TIER_TEMPLATE = [
 ]
 
 # ---------------- 熔断参数 ----------------
+# 🔴 2026-12-16 厂商级当日请求软护栏（A1·治本：免费额度被超长会话舀干）
+#   背景：12-16 那个 3666 条 / multi_turn=74 的超长校对会话，一下午把 15 个模型的
+#   当日免费额度逐个舀干（每个 fails=1 撞 quota → 锁到 23:59:59），下午全池只剩
+#   MiniCPM 视觉模型硬撑，最终 stream_idle 截断 + 续流无候选 → 卡死 45 分钟。
+#   根因：_promo_daily_* 护栏只覆盖显式登记额度的少数模型（商汤/WorkBuddy免积分），
+#   火山/Qwen/step/zai/deepseek 等未登记额度的模型完全没有当日用量护栏。
+#   对策：按 host 统计当日成功请求数，超阈值就在 candidates 排序里把该厂商模型
+#   沉底（软降权，非硬摘除）——让额度大的厂商接棒，细水长流，绝不写 models.json、
+#   绝不自动拉黑、绝不影响已登记额度的精确护栏。可用环境变量关闭/调阈值。
+_SOFT_QUOTA_ENABLED = os.environ.get("ROUTER_SOFT_QUOTA", "1") != "0"
+_SOFT_QUOTA_LIMIT = int(os.environ.get("ROUTER_SOFT_QUOTA_LIMIT", "120"))  # 每厂商每日成功请求软阈值
+_SOFT_QUOTA_WARN_AT = 0.8  # 达阈值 80% 开始告警
+
 COOLDOWN = {
+    # 🔴 2026-12-11 6004 频率限制（WorkBuddy 平台层 / code:6004）：冷却到 msg 里
+    #   给出的精确重置时刻（存 _RATE6004_UNTIL["_last"]）。这里 1800s 只是解析失败时的兜底。
+    #   6004 = "usage exceeds frequency limit, reset at <时刻>" —— 账号×模型维度，
+    #   与积分/余额无关，官方建议切换其他模型继续用；不参与厂商聚合熔断。
+    "rate_6004": 1800,   # 6004 兜底冷却（正常走重置时刻）
     # 🔴 2026-10-16 10:47 90s → 30s：上游 tpm/rpm 型 429（多任务并行打爆配额）恢复快（几秒~30s），
     #   旧 90s 让被限流的模型冷落太久；忙时"并发感知"会避开它，但 30s 后能更快回池复用。
     #   厂商聚合熔断的 rate 分支下限仍是 max(_VENDOR_BREAKER_S,90)=90s（雪崩场景防连撞），二者独立。
@@ -272,6 +288,34 @@ COOLDOWN = {
     #   60s 起步 + 指数翻倍（见 cooldown_seconds 里加入 stream_idle）
     "stream_idle": 60,   # 流式中断：60 秒起（后续翻倍至 120/240/480）
 }
+
+# 🔴 2026-12-11 6004 频率限制：记录每个模型 msg 里给出的精确重置时刻（unix 秒）。
+#   WorkBuddy 平台层 6004 = "usage exceeds frequency limit, reset at YYYY-MM-DD HH:MM:SS"，
+#   账号×模型维度、与积分无关。撞到即熔断该模型到重置时刻，并立刻换其他免费模型。
+#   classify 写入，mark_fail 读取后清掉。
+_RATE6004_UNTIL = {}
+_RATE6004_LOCK = threading.Lock()
+
+
+def _parse_6004_reset(body, now=None):
+    """从 6004 响应体解析重置时刻，返回 unix 秒；解析失败返回 None。
+    支持中文「将在 YYYY-MM-DD HH:MM:SS 重置」与英文「reset at YYYY-MM-DD HH:MM:SS」。"""
+    if not body:
+        return None
+    now = now or time.time()
+    # 标准格式：YYYY-MM-DD HH:MM:SS（可能带 UTC+8 后缀）
+    m = re.search(r"(?:reset\s*at|重置(?:时间)?(?:为|是)?|将在)\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?", str(body), re.I)
+    if m:
+        try:
+            y, mo, d, h, mi = (int(x) for x in m.group(1, 2, 3, 4, 5))
+            s = int(m.group(6) or 0)
+            ts = datetime(y, mo, d, h, mi, s).timestamp()
+            # 只接受未来时刻（最多 48h），否则视为无效（防止上游给过期时间导致立即复活空撞）
+            if now < ts <= now + 48 * 3600:
+                return ts
+        except (ValueError, TypeError):
+            pass
+    return None
 MAX_CONTEXT_SHRINK = 2   # 上下文超限时最多裁剪重试次数
 
 # ---------------- 推理模型保护（2026-10-04 23:20）----------------
@@ -287,7 +331,7 @@ MAX_CONTEXT_SHRINK = 2   # 上下文超限时最多裁剪重试次数
 REASONING_MODELS = {
     "sensenova-6.8-flash-lite",
     "agnes-2.5-flash",        # 🔴 2026-10-05 15:16 补入：日志显示 14:38-14:39 有 4 次 reasoning 兜底搬运
-    "agnes-2.5-pro",          #   同为推理型，一并加下限
+    # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro 移除（收费档）
     "agnes-3.0-flash",
     "glm-4.7-flash", "glm-4.6v-flash",
     "glm-5.2",                # 商汤推理模型
@@ -308,8 +352,7 @@ REASONING_MODELS = {
     # 🔴 2026-10-12 10:00 新增（每日跟进 automation 实测 200，reasoning/推理型）
     "openai/gpt-oss-20b",         # NVIDIA GPT-OSS-20B（reasoning 消耗 token）
     "deepseek-v4-pro-202606",     # TokenHub DeepSeek V4-Pro 202606（推理）
-    # 🔴 2026-10-15 10:00 新增（每日跟进 automation 实测 200）
-    "agnes-3.0-pro",              # Agnes 3.0 Pro（1s，推理型：小 token 全烧 reasoning）
+    # 🔴 2026-12-10 萧康拍板：agnes-3.0-pro 移除（收费档）
     # 🔴 2026-10-16 10:00 实测归入（AMD 端点直接测试）：
     #   Qwen3.8-27B 单请求 71 prompt + 一句话问题 -> 烧 265 reasoning tokens，
     #   正文仅 17 字却耗时 43s（AMD 推理端 ~6 token/s 慢性子）。
@@ -342,8 +385,7 @@ REASONING_MODELS = {
     # 🔴 2026-11-20 10:00 新增（每日跟进 automation 实测 200，512 复测 reasoning_content 消耗）
     "mistralai/mistral-large-4-1t-a52b",   # NVIDIA Mistral Large 4 1T·A52B（512 复测 2.48s，content 有效 + reasoning_content）
     "deepseek-v4.1-flash",                 # TokenHub DeepSeek V4.1 Flash（512 复测 1.58s，content 有效 + reasoning_content）
-    # 🔴 2026-11-21 10:00 新增（每日跟进 automation 实测 200，512 复测 reasoning_content 151-344 字）
-    "agnes-2.5-pro-theta",                 # Agnes 2.5 Pro Theta（512 复测 1.57-7.08s，content 有效 + reasoning_content；推理型，新档）
+    # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-theta 移除（收费档）
     # 🔴 2026-12-02 10:00 新增（每日跟进 automation 实测 200，均推理型：512 复测 reasoning_content 有消耗）
     "step-5",                              # TokenHub Step 5 正式版（中文 2.6s，rl=218；推理型）
     "lingdt-3.0-flash",                    # 百度千帆 ERNIE LingDT 3.0 Flash（中文 1.3s，rl=81；推理型）
@@ -1212,7 +1254,7 @@ def health_weight(mid):
     with _state_lock:
         m = _MODEL_METRICS.get(mid)
         if not m:
-            return 0.5
+            return 1.3 if mid in PROMO_BOOST else 0.5
         ok = m.get("ok", 0)
         fail = m.get("fail", 0)
         total = ok + fail
@@ -1265,7 +1307,244 @@ def health_weight(mid):
                 w *= 0.4
             elif dur > 50:
                 w *= 0.7
+        # 🔴 2026-12-10 方案A：限免档优先（PROMO_BOOST ×1.3 加成浮到前列）
+        #   未测档：0.5→0.65；成功档：1.0→1.3；失败档：0.x→0.x×1.3（仍沉底）
+        if mid in PROMO_BOOST:
+            return max(0.0, min(1.3, w * PROMO_BOOST_FACTOR))
         return max(0.0, min(1.0, w))
+
+
+# 🔴 2026-12-10 方案A（萧康拍板）限免模型优先 + 到期自动摘除
+#   背景：像 hy4-flash / agnes 系这类"官方限免/功能相对强大"的模型，希望
+#         ① 在调用时排到队列前列（否则被埋在 T2/T3 深处基本轮不到）；
+#         ② 限免结束（退役/收费）时自动从池里摘除，不用手动改代码。
+#   实现：
+#     · PROMO_BOOST：{模型id: 描述}，凡在表内 → health_weight 末尾 ×1.3 加成，
+#       让限免档浮到候选前列（×1.3 已足够跨过 0→1 的分档差，但又不会压过
+#       长期 0% 失败率的 T0 主力——它们同样接近 1.0）。
+#     · PROMO_EXPIRY：{模型id: ISO 日期}，启动时 + 每轮 candidates() 时检查，
+#       到期（今天 ≥ 到期日）→ 直接从候选池剔除，等效 weight=0 摘除。
+#       表留空即表示"当前无限免到期"，未来限免档接入时在此登记日期即可。
+#   口径：agnes-2.5-flash 名义 2026-11-30 退役但当前仍是 ok=14888 的 #1 主力，
+#         不机械填 PROMO_EXPIRY，留给萧康单独拍板是否摘除。
+
+PROMO_BOOST_FACTOR = 1.3
+
+PROMO_BOOST = {
+    # 限免/全免费档，功能相对强大，应浮到调用前列
+    "agnes-3.0-flash": "Agnes 官方全免费档（12-10 萧康确认全免费，原 10-18 cffi 六连死拉黑 → 12-10 解禁，纳入限免优先）",
+    "hy4-flash": "腾讯 TokenHub Hy4-flash（WorkBuddy 免积分档，本机端唯一免积分模型，12-10 萧康确认）",
+    "Hy4-flash": "AMD Radeon 云 Hy4-flash（大写H，与腾讯 hy4-flash 不同厂商不同 id）",
+    "hy4": "腾讯 TokenHub Hy4 正式版（限免至11-15档，基础版）",
+    "ernie-5.5-flash-preview": "百度 ERNIE 5.5 flash preview 限免档",
+}
+
+PROMO_EXPIRY = {
+    # 模型id -> ISO 日期（YYYY-MM-DD）。到期当天自动从候选池摘除。
+    # 范例（当前留空，未启用）：
+    # "agnes-2.5-flash": "2026-11-30",
+}
+
+# 到期摘除的日志去重（避免每轮 candidates() 都刷屏）
+_PROMO_EXPIRY_LOGGED = {}
+
+# 🔴 2026-12-10 闸二：防扣费主动日额度计数——两套独立维度（萧康 12-10 拍板「按 host 来源分两类，各自独立计数」）
+#   背景：免费额度耗尽后上游可能「静默转积分继续响应」（合法 200，被动熔断无感）。
+#   主动计数=在到达计费边界前就切到其他免费模型，不依赖上游是否报错。
+#   两套维度正交：
+#     ① 官方限免(厂商侧 OFFICIAL_FREE_QUOTA)：厂商自有免费额度，超量转积分——限次
+#     ② WorkBuddy 免积分(平台侧 WORKBUDDY_FREE_QUOTA)：平台内置通道补贴，超量也可能扣积分——限次
+#   同一模型按 host 归入其中一类，两套额度各自独立计数、独立摘除，互不影响。
+#   格式：{ 模型id: 每日免费次数上限 }。官方限免可用 models.json "dailyFreeQuota" 覆盖。
+#   默认 150(官方)/300(免积分) 次/日（保守起点）；计数按自然日 0 点重置。
+OFFICIAL_FREE_QUOTA = {
+    # 商汤 token.sensenova.cn（厂商官方限免）
+    "sensenova-6.8-flash-lite": 150,
+    "sensenova-6.8-flash": 150,
+    "glm-5.2": 150,
+    "kimi-k3": 150,
+    "deepseek-v4-flash": 150,
+    "deepseek-flash": 150,
+    "glm-5.3": 150,
+    # TokenHub hy4 正式版 tokenhub.tencentmaas.com（厂商限免至11-15档，超量弹「确认转积分」）
+    #   ⚠️ hy4-flash 不在此表——它是 WorkBuddy 免积分通道（本机端唯一免积分模型），归下方 WORKBUDDY_FREE_QUOTA
+    "hy4": 150,
+    # AMD developer.amd.com.cn（Radeon 云官方限免，Hy4-flash 大写H 是 AMD 端，非 WorkBuddy 免积分）
+    "Hy4-flash": 150,
+    # Agnes 官方免费档 apihub.agnes-ai.cn（全免费，额度宽松，保留 150 保守值）
+    "agnes-3.0-flash": 150,
+    "agnes-2.5-flash": 150,
+    # 百度千帆 qianfan.baidubce.com 独立限免档
+    "ernie-5.5-flash-preview": 150,
+}
+
+# ② WorkBuddy 免积分（平台侧）：本机端唯一免积分模型 = hy4-flash（萧康 12-10 实测确认）
+#   ⚠️ 曾有臆断把 6 个 TokenHub 模型(glm-5.3-flash/glm-5.4/deepseek-v4.1-flash/
+#      step-5/kimi-k3.1-pro/minimax-m4)归入此类，本机端并不显示免积分 → 已全部移除。
+#   额度保守给 150；达到上限前主动切走，避免 WorkBuddy 免积分超量后扣积分。
+WORKBUDDY_FREE_QUOTA = {
+    "hy4-flash": 150,
+}
+
+# 模型id → 计费类别（official_free / workbuddy_free / None 不限次）
+_HOST_BILLING_CLASS = {}
+for _mid in OFFICIAL_FREE_QUOTA:
+    _HOST_BILLING_CLASS[_mid] = "official_free"
+for _mid in WORKBUDDY_FREE_QUOTA:
+    _HOST_BILLING_CLASS[_mid] = "workbuddy_free"
+
+
+def _model_billing_class(mid):
+    """返回模型计费类别：'official_free' / 'workbuddy_free' / None（未归类，不限次）。"""
+    return _HOST_BILLING_CLASS.get(mid)
+
+
+def _daily_quota_limit(mid, models_cache=None):
+    """取模型每日免费额度上限。官方限免维度走 models.json dailyFreeQuota 覆盖；
+    免积分维度只认 WORKBUDDY_FREE_QUOTA 表。返回 0 表示不限。"""
+    cls = _model_billing_class(mid)
+    if cls == "official_free":
+        if models_cache is None:
+            models_cache = load_models()
+        m = models_cache.get(mid)
+        if m and m.get("dailyFreeQuota"):
+            try:
+                return int(m["dailyFreeQuota"])
+            except (ValueError, TypeError):
+                pass
+        return OFFICIAL_FREE_QUOTA.get(mid, 0)
+    if cls == "workbuddy_free":
+        return WORKBUDDY_FREE_QUOTA.get(mid, 0)
+    return 0
+
+
+# 计数状态：双键 (billing_class, mid) → {"date","count","logged","soft_logged"}
+#   两套维度各自独立计数，互不串账（官方限免用尽不影响免积分额度，反之亦然）
+_PROMO_DAILY = {}
+_PROMO_DAILY_LOCK = threading.Lock()
+_PROMO_DAILY_SOFT_FACTOR = 0.8   # 达到上限的 80% 开始告警日志，100% 摘除
+
+
+def _promo_daily_check(mid, models_cache=None):
+    """候选阶段检查：模型今日免费额度是否已用尽（按计费类别独立计数）。
+    用尽返回 True（摘除）。跨自然日重置。80% 告警一次，100% 摘除打日志（去重）。"""
+    cls = _model_billing_class(mid)
+    if not cls:
+        return False
+    limit = _daily_quota_limit(mid, models_cache)
+    if limit <= 0:
+        return False
+    key = (cls, mid)
+    label = "官方限免" if cls == "official_free" else "WorkBuddy免积分"
+    today = _dt.date.today().isoformat()
+    with _PROMO_DAILY_LOCK:
+        st = _PROMO_DAILY.get(key)
+        if not st or st.get("date") != today:
+            st = _PROMO_DAILY[key] = {"date": today, "count": 0, "logged": False}
+        count = st["count"]
+        if count >= limit:
+            if not st.get("logged"):
+                st["logged"] = True
+                log("💳 摘除 %s：今日%s额度已用尽（%d/%d 次），"
+                    "切其他免费模型避免转积分计费；次日 0 点自动回池" % (mid, label, count, limit))
+            return True
+        if count >= int(limit * _PROMO_DAILY_SOFT_FACTOR) and not st.get("soft_logged"):
+            st["soft_logged"] = True
+            log("⚠️ %s 今日%s额度接近上限（%d/%d 次），将提前切走防计费" % (mid, label, count, limit))
+        return False
+
+
+def _promo_daily_incr(mid, models_cache=None):
+    """成功响应后计数 +1（mark_ok 调用）。按计费类别独立计数，跨自然日重置。"""
+    cls = _model_billing_class(mid)
+    if not cls:
+        return
+    limit = _daily_quota_limit(mid, models_cache)
+    if limit <= 0:
+        return
+    key = (cls, mid)
+    today = _dt.date.today().isoformat()
+    with _PROMO_DAILY_LOCK:
+        st = _PROMO_DAILY.get(key)
+        if not st or st.get("date") != today:
+            st = _PROMO_DAILY[key] = {"date": today, "count": 0}
+        st["count"] = st.get("count", 0) + 1
+
+
+# 🔴 2026-12-16 厂商级当日请求软护栏计数（未登记额度模型的通用保护）
+#   key = host 字符串；value = {"date","count","warned"}，跨自然日重置。
+#   仅作调度降权依据，不做硬熔断——与 _PROMO_DAILY（精确额度防计费）互不干扰。
+_SOFT_QUOTA_DAILY = {}
+_SOFT_QUOTA_LOCK = threading.Lock()
+
+
+def _soft_quota_factor(mid, models_cache=None):
+    """返回该模型所在厂商的软降权系数 [0,1]：未超阈值=1.0，越线逐步沉底。
+    用于 candidates 排序（乘到 health_weight 上）。只降权不摘除，避免误伤无限额厂商。"""
+    if not _SOFT_QUOTA_ENABLED:
+        return 1.0
+    cls = _model_billing_class(mid)
+    if cls:  # 已登记额度的模型走 _promo_daily_* 精确护栏，不重复降权
+        return 1.0
+    host = _model_host(mid, models_cache or load_models())
+    if not host:
+        return 1.0
+    today = _dt.date.today().isoformat()
+    with _SOFT_QUOTA_LOCK:
+        st = _SOFT_QUOTA_DAILY.get(host)
+        if not st or st.get("date") != today:
+            return 1.0
+        count = st.get("count", 0)
+        if count < _SOFT_QUOTA_LIMIT * _SOFT_QUOTA_WARN_AT:
+            return 1.0
+        # 80%~100% 轻降权 0.85；100%~150% 降到 0.5；150%+ 沉底 0.2
+        if count < _SOFT_QUOTA_LIMIT:
+            return 0.85
+        if count < _SOFT_QUOTA_LIMIT * 1.5:
+            return 0.5
+        return 0.2
+
+
+def _soft_quota_incr(mid, models_cache=None):
+    """成功响应后按 host 计数 +1（mark_ok 调用），并在 80%/100% 打告警日志（去重）。"""
+    if not _SOFT_QUOTA_ENABLED:
+        return
+    if _model_billing_class(mid):
+        return
+    host = _model_host(mid, models_cache or load_models())
+    if not host:
+        return
+    today = _dt.date.today().isoformat()
+    with _SOFT_QUOTA_LOCK:
+        st = _SOFT_QUOTA_DAILY.get(host)
+        if not st or st.get("date") != today:
+            st = _SOFT_QUOTA_DAILY[host] = {"date": today, "count": 0, "warned_80": False, "warned_100": False}
+        st["count"] = count = st.get("count", 0) + 1
+        if count >= _SOFT_QUOTA_LIMIT * _SOFT_QUOTA_WARN_AT and not st.get("warned_80"):
+            st["warned_80"] = True
+            log("⚠️ 软护栏: 厂商 %s 今日已用 %d 次(阈值 %d)，接近额度上限，调度降权中"
+                % (host, count, _SOFT_QUOTA_LIMIT))
+        if count >= _SOFT_QUOTA_LIMIT and not st.get("warned_100"):
+            st["warned_100"] = True
+            log("🛑 软护栏: 厂商 %s 今日已用 %d 次(阈值 %d)，已沉底；请避免超长会话持续请求"
+                % (host, count, _SOFT_QUOTA_LIMIT))
+
+
+def _promo_expired(mid, _today=None):
+    """检查模型是否已过限免到期日。到期返回 True（从候选池摘除）。"""
+    expiry = PROMO_EXPIRY.get(mid)
+    if not expiry:
+        return False
+    try:
+        today = _today or _dt.date.today()
+        return today >= _dt.date.fromisoformat(expiry)
+    except (ValueError, TypeError):
+        return False
+
+
+def _promo_boosted(mid):
+    """模型是否在限免优先表内。"""
+    return mid in PROMO_BOOST
 
 
 
@@ -1535,14 +1814,62 @@ def load_models():
     return out
 
 
+# 🔴 2026-12-11 梯队补充文件（auto_intake 写入，router 热加载，幂等可撤回）
+#   背景：新模型写进 models.json 后，若不在 TIER_TEMPLATE 里，candidates() 按梯队遍历
+#   永远选不中它（=进了档案库却没上花名册，当前有 6 个这样的历史孤儿）。
+#   老 automation 靠改 router 源码登记梯队+推理集合——改代码=触发重启+不可撤回。
+#   改为：auto_intake 只写这份数据文件，router 每次 load_tiers() 热读；删文件即回退。
+#   推理集合三处分档（静默窗/首块窗/硬顶）全部派生自 REASONING_MODELS，故只需 update 集合。
+TIER_ADDITIONS_FILE = os.environ.get("ROUTER_TIER_ADDITIONS") or os.path.expanduser("~/.workbuddy/router_tier_additions.json")
+_TIER_ADD_CACHE = {"mtime": 0, "data": None}
+
+def _load_tier_additions():
+    """读补充梯队/推理集合，mtime 缓存。文件不存在或坏档 → 视为无补充（安全回退）。"""
+    global _TIER_ADD_CACHE
+    try:
+        _mt = os.path.getmtime(TIER_ADDITIONS_FILE)
+    except Exception:
+        return {"tiers": {}, "reasoning": []}
+    if _TIER_ADD_CACHE["mtime"] == _mt and _TIER_ADD_CACHE["data"] is not None:
+        return _TIER_ADD_CACHE["data"]
+    try:
+        with open(TIER_ADDITIONS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        out = {"tiers": data.get("tiers", {}), "reasoning": [x for x in data.get("reasoning", []) if isinstance(x, str)]}
+        _TIER_ADD_CACHE = {"mtime": _mt, "data": out}
+        return out
+    except Exception:
+        return {"tiers": {}, "reasoning": []}
+
 def load_tiers():
+    base = TIER_TEMPLATE
     if TIER_FILE and os.path.exists(TIER_FILE):
         try:
             with open(TIER_FILE, encoding="utf-8") as f:
-                return json.load(f)
+                base = json.load(f)
         except Exception:
             pass
-    return TIER_TEMPLATE
+    # 🔴 2026-12-11 热注入：补充推理集合（三处分档同源，update 即全生效）
+    add = _load_tier_additions()
+    if add["reasoning"]:
+        REASONING_MODELS.update(add["reasoning"])
+    if not add["tiers"]:
+        return base
+    # 深拷贝 + 追加到对应层末位（不污染 TIER_TEMPLATE 本身；去重跨全层）
+    merged = [list(t) for t in base]
+    existing = {m for t in merged for m in t}
+    for key, ids in add["tiers"].items():
+        try:
+            idx = int(str(key).lstrip("Tt"))
+        except Exception:
+            continue
+        if idx < 0 or idx >= len(merged):
+            continue
+        for mid in ids:
+            if isinstance(mid, str) and mid not in existing:
+                merged[idx].append(mid)
+                existing.add(mid)
+    return merged
 
 
 def ghost_entries():
@@ -1601,12 +1928,47 @@ def classify(status, body_text):
             if msg.get("tool_calls"):
                 return None
             return "empty"
+        # 🔴 2026-12-10 闸三：静默「转积分/确认付费」嗅探。
+        #   官方限免模型当日额度用尽转积分时，可能返回 200 OK + 正文提示
+        #   「需确认/转为积分/继续将计费」——这是合法 200，被动熔断无感，会直接扣费。
+        #   嗅探 message/error 字段里典型转积分字样，归为 quota（闸一冷却到当日末）。
+        _scan_t = (json.dumps(j, ensure_ascii=False).lower() if j else "")
+        if re.search(
+            r"转.{0,2}积分|转为.{0,4}(积分|计费|付费)|confirm.{0,12}(charge|paid|credit)"
+            r"|postpaid|按.{0,2}(积分|用量).{0,4}(计费|扣费)|将.{0,4}计费|转为付费"
+            r"|(免费|free).{0,8}(额度|quota).{0,8}(用尽|耗尽|exhaust|exceeded)|需.{0,4}确认.{0,6}扣费",
+            _scan_t):
+            return "quota"
         return None
+    # 🔴 2026-12-14 死模型识别（12-14 11:12-11:21「9 候选全失败」事故根因）：
+    #   410 Gone = 厂商已下线该模型（NVIDIA EOL，body 带 end of life 字样）；
+    #   404 page not found = model 名在该厂商不存在（models.json 幽灵条目，
+    #     如 nvidia/z-ai/glm-5.3-flash 多了 nvidia/ 前缀，同 URL 已有正常
+    #     z-ai/glm-5.3-flash）。两者都不是瞬时抖动——任何时候重试都一样失败。
+    #   旧逻辑无分支 → 落默认 "server"（120-600s 冷却 + 进瞬时旁路池反复撞 +
+    #   毒害厂商熔断计数），本次实测：5 个死模型 0.4s 秒失败刷爆 NVIDIA 厂商
+    #   熔断，把同厂商健康模型（ising/step-5）拖下水 60s，可用池 42→18。
+    #   归 "dead"：冷却到当日末、不进旁路池、不计厂商熔断（见 _note_vendor_failure
+    #   白名单不含 dead）、BLACKLIST_MODELS 同步拉黑。
+    if status == 410:
+        return "dead"
+    if status == 404:
+        return "dead"
     # 🔴 2026-11-13 修复视觉池雪崩帮凶：422 内容安全拒绝旧版落入默认 "server"，
     #   走 60s×2^fails 指数冷却，一次误拒就把主力视觉模型下线 8 分钟。
     if status == 422:
         return "safety"
     if status == 429:
+        # 🔴 2026-12-11 6004 频率限制（WorkBuddy 平台层）：
+        #   真实形态 429 + {"code":6004,"msg":"usage exceeds frequency limit, ... reset at <时刻>"}
+        #   6004 = 账号×模型维度频率限制，与积分/余额无关，官方建议切其他模型继续用。
+        #   归 rate_6004（不参与厂商聚合熔断），并记录精确重置时刻供 mark_fail 精确冷却。
+        if re.search(r"6004|usage exceeds frequency limit|frequency limit.*reset", t):
+            _ts = _parse_6004_reset(body_text if isinstance(body_text, str) else json.dumps(body_text, ensure_ascii=False))
+            # 重置时刻按 body 特征存一个全局键（mark_fail 会按 mid 取最近一次；单请求内先写后读）
+            with _RATE6004_LOCK:
+                _RATE6004_UNTIL["_last"] = _ts
+            return "rate_6004"
         # 🔴 2026-10-15 17:00 修复：NVIDIA NIM 免费层日额度耗尽时返回
         #   HTTP 429 + "Daily usage limit exceeded: maximum $1 per period for this OneClick user"
         #   这是"当日用量上限"型故障——当天不会再恢复，必须归 quota（3600s 长冷却）而非 rate(90s)，
@@ -1665,6 +2027,20 @@ def cooldown_seconds(kind, fails):
     #   仍不拉黑（黑名单留人工，铁律24）。fails 已先 +1，首犯用 2^0=120s。
     if kind == "empty":
         return min(COOLDOWN.get("empty", 120) * (2 ** min(fails - 1, 4)), 1800)
+    # 🔴 2026-12-10 闸一：quota（额度耗尽/转积分）冷却到当日 23:59:59。
+    #   背景：官方限免模型当日额度用尽后会「转积分计费」，当天不再恢复，
+    #   固定 3600s 冷却会到次日 0 点后自动复活、继续撞（若静默扣费则已经发生收费）。
+    #   直接锁到当日末：撞一次 quota 即当日彻底摘除，次日 0 点额度重置才回池。
+    if kind == "quota":
+        now = datetime.now()
+        end_of_day = datetime(now.year, now.month, now.day, 23, 59, 59)
+        return max(COOLDOWN.get("quota", 3600), int((end_of_day - now).total_seconds()))
+    # 🔴 2026-12-14 dead（410 EOL / 404 幽灵条目）：死模型当天不会复活，
+    #   与 quota 同策略冷却到当日末，绝不做短冷却反复空撞。
+    if kind == "dead":
+        now = datetime.now()
+        end_of_day = datetime(now.year, now.month, now.day, 23, 59, 59)
+        return max(int((end_of_day - now).total_seconds()), 3600)
     return COOLDOWN.get(kind, 120)
 
 
@@ -1707,6 +2083,19 @@ def mark_fail(mid, kind, elapsed=None):
         #   但网络本身是通的，让 sensenova 快速重探（30s）比 60s 更合理。
         #   rate/quota/auth/badreq 不受影响（是真故障，仍走原 cooldown）。
         _cd = cooldown_seconds(kind, h["fails"])
+        # 🔴 2026-12-11 6004：用 msg 里的精确重置时刻冷却（到点自动回池重探），
+        #   解析不到才退回 COOLDOWN["rate_6004"]=1800s 兜底。不参与厂商聚合熔断
+        #   （_note_vendor_failure 白名单不含 rate_6004）——6004 是账号×模型维度，
+        #   实测同账号其他模型仍 200，连累整厂商会误杀。
+        if kind == "rate_6004":
+            with _RATE6004_LOCK:
+                _reset_ts = _RATE6004_UNTIL.pop("_last", None)
+            if _reset_ts and _reset_ts > time.time():
+                _cd = int(_reset_ts - time.time())
+                log("⏳ %s 命中 6004 频率限制：冷却到重置时刻 %s（%ds），期间切其他模型"
+                    % (mid, datetime.fromtimestamp(_reset_ts).strftime("%H:%M:%S"), _cd))
+            else:
+                log("⏳ %s 命中 6004 频率限制：未解析到重置时刻，兜底冷却 %ds" % (mid, _cd))
         if mid in REASONING_MODELS and kind in ("net", "stream_idle"):
             _cd = min(_cd, REASONING_SHORT_BREAKER_S)
         h["until"] = time.time() + _cd
@@ -1740,6 +2129,12 @@ def mark_ok(mid, ttft=None, elapsed=None):
     # 🔴 2026-10-16 19:30 先更新 metrics 再写盘：旧顺序 _save_health 在前，
     #   导致 v2 文件里的 metrics 永远慢一条（最新成功记录丢到下次才落盘）。
     _metrics_update_ok(mid, ttft=ttft, elapsed=elapsed)
+    # 🔴 2026-12-10 闸二：成功响应计数 +1（官方限免当日额度防计费）。
+    #   只对 OFFICIAL_FREE_QUOTA / WORKBUDDY_FREE_QUOTA 表内模型分别独立计数；
+    #   达上限后下一轮 candidates 自动摘除（两套维度互不影响）。
+    _promo_daily_incr(mid)
+    # 🔴 2026-12-16 软护栏：未登记额度模型按 host 计当日请求数（超长会话舀干防御）
+    _soft_quota_incr(mid)
     _save_health()
 
 
@@ -1944,7 +2339,8 @@ BLACKLIST_MODELS = set(
         #   同属"200+静默"家族但根因是通道不兼容。
         #   移除条件：直连实测（urllib 空代理或 curl_cffi）3/3 在 30s 内收到有效
         #   content 再入池；Agnes 主力仍是 2.5-flash/pro 系（走 T1/T3 正常梯队）。
-        "agnes-3.0-flash,"
+        # 🔴 2026-12-10 解禁：萧康确认 agnes-3.0-flash 为 Agnes 官方全免费档，
+        #   从黑名单移出，纳入 PROMO_BOOST 限免优先（T3 起跳 + ×1.3 加成浮前列）。
         "nvidia/nemotron-3-super-120b-a12b,"
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning,"
         "nvidia/nemotron-3-ultra-550b-a55b,"
@@ -1982,6 +2378,18 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False)
         for mid in tier:
             m = models.get(mid)
             if not m or not m.get("apiKey"):
+                continue
+            # 🔴 2026-12-10 方案A：限免到期自动摘除（PROMO_EXPIRY）
+            if _promo_expired(mid):
+                if not _PROMO_EXPIRY_LOGGED.get(mid):
+                    _PROMO_EXPIRY_LOGGED[mid] = True
+                    log("⏹️ 摘除 %s (限免已于 %s 到期，见 PROMO_EXPIRY)" % (
+                        mid, PROMO_EXPIRY.get(mid)))
+                continue
+            # 🔴 2026-12-10 闸二：官方限免当日额度用尽提前摘除（防静默转积分计费）。
+            #   在到达计费边界前就切到其他免费模型，不依赖上游是否报错
+            #   （见 OFFICIAL_FREE_QUOTA / WORKBUDDY_FREE_QUOTA 双表注释）。
+            if _promo_daily_check(mid, models):
                 continue
             # 🔴 2026-10-16 14:45 静态黑名单：已知静默黑洞模型永久跳过（除非显式 DEAD_POOL_BYPASS）
             if mid in BLACKLIST_MODELS and mid not in set(
@@ -2051,7 +2459,9 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False)
 
     # 🔴 2026-10-08 20:35 Phase 1：按健康权重降序产出，权重相同时保持原梯队顺序
     #    使用 Python sorted 稳定排序，同权重保持插入顺序
-    picked.sort(key=lambda mm: -health_weight(mm.get("id", "")))
+    # 🔴 2026-12-16 软护栏：乘入厂商当日用量系数——某厂商用量越线就整体沉底，
+    #    让额度充裕的厂商接棒；只降权不摘除，绝不改 models.json / 不自动拉黑。
+    picked.sort(key=lambda mm: -health_weight(mm.get("id", "")) * _soft_quota_factor(mm.get("id", ""), models))
     for m in picked:
         yield m
 
@@ -2234,8 +2644,11 @@ CFFI_HOSTS = tuple(h.strip().lower() for h in os.environ.get(
     # 🔴 2026-10-08 14:40 sensenova.cn 曾加入白名单，但 libcurl LOW_SPEED_TIME=30s 硬限制
     #    复杂任务 stream prefill >30s 时 curl:(28) 硬超时 → 撤回。
     #    urllib 用 socket timeout 10s 更快触发熔断，比 libcurl 30s 硬卡更划算。
+    # 🔴 2026-12-16 新增 api.qnaigc.com（七牛云 Conatus）：Windows 系统 curl 证书吊销
+    #    检查 CRYPT_E_REVOCATION_OFFLINE → urllib 连不上（0.2s 内 cffi 实测通），
+    #    必须走 cffi 通道。限免活动 12-31 截止，届时条目自然失效，无需移除。
     "ROUTER_CFFI_HOSTS",
-    "developer.amd.com.cn,amd.com.cn,apihub.agnes-ai.cn").split(",") if h.strip())
+    "developer.amd.com.cn,amd.com.cn,apihub.agnes-ai.cn,api.qnaigc.com").split(",") if h.strip())
 
 # 🔴 2026-10-08 14:55 non-stream 专用 cffi hosts
 #    场景：sensenova non-stream cffi 直连 1s 返回 200 ✅（不受 libcurl 30s 限制，因为非流式立即返回）
@@ -3128,7 +3541,10 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type=""):
         # 🔴 2026-10-08 08:38 每次循环记录诊断，防再次出现"只有复杂任务命中 log、无后续"的黑洞
         log("🔀 [轮%d] 试 %s  预算余=%.1fs  超时=%ds" %
             (round_idx, picked["id"], remain, req_timeout_this))
-        cur_payload["model"] = picked["id"]
+        # 🔴 2026-12-13 撞名隔离：models.json 条目可带 upstreamId（上游真实模型名）。
+        #   id 用厂商后缀（如 qwen4-max@bailian）隔离冷却/黑名单，转发时还原上游 id；
+        #   无 upstreamId 的老条目行为不变（向后兼容）。
+        cur_payload["model"] = picked.get("upstreamId") or picked["id"]
         # 🔴 2026-11-14 按「实际选中模型」窗口就地裁剪：
         #   前置瘦身按全池最大窗口(1M)判断，可选中的主力模型常只有 128k，
         #   50 万 token 的 payload 仍会把上游打爆。这里按 picked 窗口再收一次，
@@ -3722,13 +4138,33 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/health"):
             with _state_lock:
-                hs = {k: {"cooldown_until": datetime.fromtimestamp(v["until"]).strftime("%H:%M:%S") if v["until"] > time.time() else "ok",
-                          "fails": v["fails"], "kind": v.get("kind", ""), "last": v["last_err"]}
-                      for k, v in _health.items()}
+                # 🔴 2026-12-10：/health 模型键统一小写，修复严格 JSON 解析器
+                #    （PowerShell ConvertFrom-Json 等 case-insensitive）因
+                #    "hy4-flash" vs "Hy4-flash" 这类仅大小写不同的重复键报
+                #    Duplicate token 而误判中继异常。冲突键合并，原始 id 记入
+                #    _model 字段溯源；仅展示层，不影响路由决策。
+                hs = {}
+                for k, v in _health.items():
+                    _nk = str(k).lower()
+                    _rec = {"cooldown_until": datetime.fromtimestamp(v["until"]).strftime("%H:%M:%S") if v["until"] > time.time() else "ok",
+                            "fails": v["fails"], "kind": v.get("kind", ""), "last": v["last_err"],
+                            "_model": str(k)}
+                    if _nk in hs:
+                        _prev = hs[_nk]
+                        _pids = _prev.get("_model")
+                        if not isinstance(_pids, list):
+                            _pids = [_pids]
+                        if str(k) not in _pids:
+                            _pids.append(str(k))
+                        _prev["_model"] = _pids
+                    else:
+                        hs[_nk] = _rec
                 # 🔴 2026-10-08 20:35 Phase 1：EWMA 指标快照（调度权重可视化）
+                # 🔴 2026-12-10：键同样小写化 + 冲突合并 + _model 溯源（见 hs 注释）
                 mm = {}
                 for mid, m in _MODEL_METRICS.items():
-                    mm[mid] = {
+                    _nk = str(mid).lower()
+                    _rec = {
                         "weight": round(health_weight(mid), 3),
                         "ok": m.get("ok", 0),
                         "fail": m.get("fail", 0),
@@ -3740,7 +4176,18 @@ class Handler(BaseHTTPRequestHandler):
                         "dur_n": m.get("dur_n", 0),
                         "last_ok": datetime.fromtimestamp(m["last_ok"]).strftime("%H:%M:%S") if m.get("last_ok", 0) > 0 else None,
                         "last_fail": datetime.fromtimestamp(m["last_fail"]).strftime("%H:%M:%S") if m.get("last_fail", 0) > 0 else None,
+                        "_model": str(mid),
                     }
+                    if _nk in mm:
+                        _prev = mm[_nk]
+                        _pids = _prev.get("_model")
+                        if not isinstance(_pids, list):
+                            _pids = [_pids]
+                        if str(mid) not in _pids:
+                            _pids.append(str(mid))
+                        _prev["_model"] = _pids
+                    else:
+                        mm[_nk] = _rec
             info = {
                 "pid": os.getpid(),
                 "uptime_s": round(time.time() - _START_TS, 1),

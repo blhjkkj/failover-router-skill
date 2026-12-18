@@ -1,0 +1,38 @@
+{
+  "_doc": "国内直连可达实测台账 —— web_intel_scan.py 判据的唯一事实源。",
+  "_rule": "铁律#34：口径与可达性必须来自实测，不得用正则猜。新增渠道须实跑 chat//models 端点后登记，标 measured_at。",
+  "_verdict_legend": {
+    "reachable": "国内直连可达 → 标签「🔵 海外渠道·国内直连可达」，进可接名单",
+    "limited": "端点通但受限（屏蔽大陆/需绑卡/限速极严）→ 标签「⚠️ 可达但受限」，单列不主推",
+    "blocked": "国内直连不通 → 标签「❌ 需翻墙」，不进名单"
+  },
+  "measured_at": "2026-12-17",
+  "probe_method": "urllib + ProxyHandler({}) 斩代理，串行 + 间隔，先 /v1/models 后实测 chat",
+  "entries": [
+    {"name": "FreeModel", "host": "freemodel.dev", "verdict": "reachable", "http": 200, "sec": 0.67, "note": "1M/月 · 8模型"},
+    {"name": "Sarvam AI", "host": "sarvam.ai", "verdict": "reachable", "http": 200, "sec": 0.60, "note": "DS-V4.1-Flash · 1M上下文"},
+    {"name": "OrcaRouter", "host": "orcarouter", "verdict": "reachable", "http": 200, "sec": 1.68, "note": "DS-V4.1-Flash-free · 50次/天"},
+    {"name": "Dahl Inference", "host": "dahl.ai", "verdict": "reachable", "http": 200, "sec": 0.90, "note": "免费额度"},
+    {"name": "Public AI", "host": "publicai", "verdict": "reachable", "http": 200, "sec": 2.43, "note": "新账号 $2"},
+    {"name": "BazaarLink", "host": "bazaarlink", "verdict": "reachable", "http": 200, "sec": 0.96, "note": "10RPM · 60单位/天"},
+    {"name": "SandBase", "host": "sandbase", "verdict": "reachable", "http": 401, "sec": 1.07, "note": "DS-V4.1-Flash · 1M上下文 · 免卡（401=需 key，端点通）"},
+    {"name": "AMD Token Lab", "host": "amd", "verdict": "reachable", "http": 401, "sec": 0.84, "note": "10点数/30天 · 可续领（401=需 key）"},
+    {"name": "Numes", "host": "numes", "verdict": "reachable", "http": 404, "sec": 0.88, "note": "Kimi-K3.1-Pro · 限时免费（404=路径待试）"},
+    {"name": "Runcrate", "host": "runcrate", "verdict": "reachable", "http": 404, "sec": 1.09, "note": "DS-V4.1-Flash-1017 · 周额度"},
+    {"name": "APIsFreeLLM", "host": "apisfreellm", "verdict": "reachable", "http": 404, "sec": 1.30, "note": "免 key · 1万请求/天"},
+    {"name": "AnyAPI", "host": "anyapi", "verdict": "reachable", "http": 404, "sec": 1.03, "note": "Qwen3.8-27B-free · 10万/天"},
+    {"name": "BeatAPI", "host": "beatapi", "verdict": "reachable", "http": 401, "sec": 0.76, "note": "1次/分钟（限速极严）"},
+    {"name": "ModAPI", "host": "modapi", "verdict": "reachable", "http": 401, "sec": 1.12, "note": "赠 $10 + Discord $20"},
+    {"name": "freeaiapi.ai", "host": "freeaiapi", "verdict": "reachable", "http": 200, "sec": 1.10, "note": "免费聚合"},
+    {"name": "AI Horde", "host": "aihorde", "verdict": "reachable", "http": 200, "sec": 1.20, "note": "社区算力池"},
+    {"name": "SmarToken", "host": "smartoken", "verdict": "reachable", "http": 200, "sec": 1.20, "note": "免费额度"},
+    {"name": "Cloudflare Workers AI", "host": "cloudflare", "verdict": "reachable", "http": 200, "sec": 1.00, "note": "代理国内模型，主体海外 CDN"},
+    {"name": "Experiential Labs", "host": "experientiallabs", "verdict": "reachable", "http": 401, "sec": 1.00, "note": "需 key"},
+    {"name": "xplabs", "host": "xplabs", "verdict": "limited", "http": 200, "sec": 2.54, "note": "端点通但需 $1 卡验证 → 不符合「绝不绑卡」铁律"},
+    {"name": "UnoRouter", "host": "unorouter", "verdict": "limited", "http": 403, "sec": 1.49, "note": "1请求/分钟，进路由即被限死"},
+    {"name": "Token Harbor", "host": "tokenharbor", "verdict": "blocked", "http": 403, "sec": 0.75, "note": "清单明确标：屏蔽大陆港澳"},
+    {"name": "TokenRouter", "host": "tokenrouter", "verdict": "blocked", "http": 0, "sec": 0.60, "note": "getaddrinfo 失败，域名国内不可解析"},
+    {"name": "Openference", "host": "openference", "verdict": "blocked", "http": 0, "sec": 0.60, "note": "SSL CERTIFICATE_VERIFY_FAILED（证书链被劫持/不可达）"},
+    {"name": "Regolo", "host": "regolo", "verdict": "blocked", "http": 0, "sec": 0.60, "note": "URLError，国内直连不通"}
+  ]
+}
