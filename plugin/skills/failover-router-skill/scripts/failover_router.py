@@ -180,7 +180,6 @@ TIER_TEMPLATE = [
      "minimax-m3.1-flash",                     # 🔴 2026-10-20 新增：TokenHub MiniMax M3.1 Flash 独立限免档（3/3 中文 3.0-3.54s，reasoning 206-475，content 35-51；初测 8.65s 慢，T2 末位观察）
      "kimi-k3.1-pro",                           # 🔴 2026-10-25 新增：TokenHub Kimi K3.1 Pro 独立限免档（3/3 中文 6.37-11.46s，reasoning 201-724，content 6-55；推理型，T2 末位观察）
      "kimi-k3.1-pro-highspeed",                 # 🔴 2026-10-25 新增：TokenHub Kimi K3.1 Pro 高速变体（3 次中文内容命中 1/3，reasoning 232-805；推理型，T2 末位冗余）
-     "spark-x2.6",                              # 🔴 2026-10-27 新增：讯飞 Spark X2.6 10 亿 Token 新用户档（3/3 中文 9-28s，reasoning 121-484 字，content 26-29 字；推理型，T2 末位观察；P0 清单新增渠道）
      "minimaxai/minimax-m3.1-flash",            # 🔴 2026-10-31 新增：NVIDIA MiniMax M3.1 Flash 独立限免档（40 RPM·1M 上下文；3/3 中文 13-30s，非推理今日；延迟较 10-26 的 4-7s 退化，T2 末位慢档观察；10-26 记录称已接但未持久化，今日补登）
      "sensenova-6.8-flash",                     # 🔴 2026-11-03 新增：商汤 SenseNova 6.8-Flash（8/8 目录 +1；512 复测 2.7s content=72 字 reasoning_tokens=71；推理型，T2 末位观察；与 6.8-Flash-Lite 同端点同 key）
      # 🔴 2026-11-05 新增（每日跟进 automation 实测 200 稳定；两模型均深度推理型，配额足够即可用）
@@ -374,7 +373,6 @@ REASONING_MODELS = {
     #   判 empty 白白换人；② 思考停顿 30s+ 拿不到 REASONING 45s 宽容档被误砍；
     #   ③ 复杂任务 mt 抬升 4000 不生效）
     "stepfun-ai/step-5-preview",
-    "spark-x2.6",               # 🔴 2026-10-27 新增：讯飞 Spark X2.6（3/3 中文稳定，reasoning 121-484 字，1M 上下文；10 亿 Token 新用户档）
     "minimaxai/minimax-m3.1-flash",  # 🔴 2026-10-31 新增：NVIDIA MiniMax M3.1 Flash（10-26 曾观测 reasoning 85-268，同家族 Tencent minimax 已登记，保守一致）
     "sensenova-6.8-flash",           # 🔴 2026-11-03 新增：商汤 SenseNova 6.8-Flash（512 复测 reasoning_tokens=71，推理型）
     "glm-5.3",                       # 🔴 2026-11-05 新增：商汤 SenseNova GLM-5.3（2048 复测 rk=609-1311，推理型）
@@ -473,7 +471,6 @@ MAX_TOKENS_FLOOR = {
     "stepfun-ai/step-5-preview": 2048,             # StepFun 600B MoE 通用（1M 上下文，长任务友好）
     "deepseek-v4.1-flash-1017": 2000,              # 🔴 2026-10-19 Qianfan 独立限免，推理型
     "minimax-m3.1-flash": 2000,                     # 🔴 2026-10-20 TokenHub MiniMax M3.1 Flash 独立限免，推理型
-    "spark-x2.6": 2000,                              # 🔴 2026-10-27 讯飞 Spark X2.6 10 亿 Token，推理型（reasoning 121-484 字）
     "kimi-k3.1-pro": 2000,                        # 🔴 2026-10-25 TokenHub Kimi K3.1 Pro 独立限免，推理型
     "kimi-k3.1-pro-highspeed": 2000,              # 🔴 2026-10-25 TokenHub Kimi K3.1 Pro Highspeed 独立限免，推理型
     "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": 1200,  # 视觉模型（多模态 token 消耗大）
@@ -557,6 +554,126 @@ ROLEPLAY_KEYWORDS = ("你是", "扮演", "persona", "You are", "as an", "作为"
 #   弱模型判定双源：① 历史 _WEAK_MODELS ② models.json capabilities.weak（新口径单一事实源）
 # ============================================================
 CONTENT_TASK_TYPES = {"content_create", "qc"}
+
+
+# ============================================================
+# 🔴 2026-12-18 A 方案（萧康拍板）模型能力分类 + 等级软偏好
+#   能力轴：vision / reasoning / tools / long_ctx（text = 默认轴，不加成）
+#   等级：S/A/B/C —— 判定依据 = `参考/模型能力等级表.json`
+#        （源数据 = .failover_health.json 实测 ok/fail/dur + models.json capabilities
+#         + REASONING_MODELS + TIER_TEMPLATE 位置，2026-12-18 四源联合判定）
+#   用法：客户端请求头 `x-task-type: <任务类型>,<能力轴>`（如 content_create,reasoning）
+#         router 按「能力轴命中 × 等级」给候选模型加成分数（S+0.55/A+0.30），
+#         只改排序、不改候选池成员 —— 不破坏多模态护栏/弱模型锁/厂商熔断。
+#   目标：把对应能力的 S 级模型排到最前 → 首次命中率↑ → 切换次数↓ → token 省。
+# ============================================================
+CAPABILITY_AXES = ("vision", "reasoning", "tools", "long_ctx", "text", "any")
+CAPABILITY_NOOP = ("", "text", "any", "*", "chat")   # 无加成的空标签
+# 内置基线等级表（S=又快又能打 / A=能力在线的中坚；热加载文件可覆盖）
+CAPABILITY_GRADES = {
+    "S": [
+        "agnes-2.5-flash",            # ok=16926 dur=1.8s 中文创作主力·推理·工具·长文524K
+        "sensenova-6.8-flash",        # ok=10413 dur=2.8s 视觉+推理全能
+        "agnes-3.0-flash",            # ok=3821  dur=2.0s 极速
+        "Qwen4-35B-A3B",              # ok=1410  dur=1.4s 快速推理新档
+    ],
+    "A": [
+        "sensenova-6.8-flash-lite",   # ok=11749 dur=9.5s 视觉+推理
+        "stepfun-ai/step-5-preview",  # ok=1860  dur=13.4s 视觉+推理+长文
+        "MiniCPM-V-4.7-35B-A3B",      # ok=917   视觉主力（慢 38.7s）
+        "glm-4.6v-flash",             # 视觉+推理（抖）
+        "google/diffusiongemma-26b-a4b-it",
+        "step-5",
+        "meta/llama-3.2-90b-vision-instruct",
+        "glm-5v-turbo",
+        "hy-vision-2.0-instruct",
+        "z-ai/glm-5.3-flash",
+        "hunyuan-turbos-vision-video-20250728",
+        "LongCat-2.5",
+    ],
+}
+# 加成幅度：刻意小于 health_weight 的健康差量级 —— 坏模型照样沉底，好模型才被抬升
+CAPABILITY_BONUS = {"S": 0.55, "A": 0.30}
+CAPABILITY_GRADES_FILE = os.environ.get("ROUTER_CAPABILITY_GRADES") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "router_capability_grades.json")
+_CAP_GRADE_CACHE = {"mtime": 0, "data": None}
+_CAP_AXIS_CACHE = {"ts": 0.0, "data": {}}
+_CAP_LOG_TS = {}   # 能力软偏好日志节流（能力标签 -> 上次打日志时间）
+_CAP_UNKNOWN_SEEN = set()   # 已提示过的未知能力标签（避免每请求刷屏）
+_LONG_CTX_MIN = 100000   # 长文轴门槛：maxInputTokens ≥ 10 万（对标拆解/数据复盘）
+
+
+def _load_capability_grades():
+    """读等级表热加载文件（不存在/坏档 → 内置 CAPABILITY_GRADES），mtime 缓存。
+    格式：{"grades": {"S": ["id"...], "A": [...]}, "remove": {"A": ["id"...]}}"""
+    global _CAP_GRADE_CACHE
+    base = {g: set(v) for g, v in CAPABILITY_GRADES.items()}
+    try:
+        _mt = os.path.getmtime(CAPABILITY_GRADES_FILE)
+    except Exception:
+        return base
+    if _CAP_GRADE_CACHE["mtime"] == _mt and _CAP_GRADE_CACHE["data"] is not None:
+        return _CAP_GRADE_CACHE["data"]
+    try:
+        with open(CAPABILITY_GRADES_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        merged = {g: set(v) for g, v in base.items()}
+        for g, ids in (data.get("grades") or {}).items():
+            if isinstance(ids, list):
+                merged.setdefault(str(g).upper(), set()).update(
+                    x for x in ids if isinstance(x, str))
+        for g, ids in (data.get("remove") or {}).items():
+            bucket = merged.get(str(g).upper())
+            if bucket and isinstance(ids, list):
+                bucket.difference_update(ids)
+        _CAP_GRADE_CACHE = {"mtime": _mt, "data": merged}
+        return merged
+    except Exception:
+        return base
+
+
+def _capability_axis_sets():
+    """能力轴 -> 模型 id 集合（TTL 60s 缓存，跟随 models.json 热加载）。"""
+    global _CAP_AXIS_CACHE
+    now = time.time()
+    if _CAP_AXIS_CACHE["data"] and (now - _CAP_AXIS_CACHE["ts"]) < 60:
+        return _CAP_AXIS_CACHE["data"]
+    try:
+        models = load_models()
+    except Exception:
+        return _CAP_AXIS_CACHE["data"] or {}
+    out = {"vision": set(), "reasoning": set(), "tools": set(), "long_ctx": set()}
+    for mid, m in models.items():
+        try:
+            if is_multimodal_capable(m):
+                out["vision"].add(mid)
+            if mid in REASONING_MODELS or m.get("supportsReasoning"):
+                out["reasoning"].add(mid)
+            if m.get("supportsToolCall"):
+                out["tools"].add(mid)
+            if (m.get("maxInputTokens") or 0) >= _LONG_CTX_MIN:
+                out["long_ctx"].add(mid)
+        except Exception:
+            continue
+    _CAP_AXIS_CACHE = {"ts": now, "data": out}
+    return out
+
+
+def capability_bonus(mid, capability=""):
+    """能力软偏好加成：命中能力轴的 S 级 +0.55 / A 级 +0.30，其余 0.0。
+    兼容复合写法（"reasoning,tools" 取第一段；解析在 handler 已做，这里双保险）。"""
+    if not capability or capability in CAPABILITY_NOOP:
+        return 0.0
+    axis = capability.split(",")[0].strip() if "," in capability else capability
+    if axis in CAPABILITY_NOOP or axis not in CAPABILITY_AXES or axis == "text":
+        return 0.0
+    if mid not in _capability_axis_sets().get(axis, ()):
+        return 0.0
+    grades = _load_capability_grades()
+    for g in ("S", "A"):
+        if mid in grades.get(g, ()):
+            return CAPABILITY_BONUS[g]
+    return 0.0
 
 
 def _is_weak_model(mid, m=None):
@@ -963,6 +1080,17 @@ REASONING_SILENCE_S = int(os.environ.get("ROUTER_REASONING_SILENCE", "20"))
 #   见 _CFFI_SESSION 注释）——窗口必须 <30s，让"窗满换人"或"curl:(28) 掐断→EOF"
 #   都发生在 peek 期间（客户端零感知），而不是交付后 pump 才空。
 REASONING_SILENCE_S_BIG = int(os.environ.get("ROUTER_REASONING_SILENCE_BIG", "28"))
+# 🔴 2026-12-18 A 方案（萧康拍板）：urllib 通道推理模型"纯思考无正文"静默窗放宽到 45s。
+#   背景（11:05-11:08 事故）：sensenova-6.8-flash / -lite 是"视觉+推理"双料模型，
+#   拿到复杂视觉任务就烧掉 55-65KB 思考流（reasoning 2000-3600 字），28s 首块窗到期时
+#   正文仍 0 字 → 被判定「思考流中断=端点异常」→ 换人。今日各空流 13 次、合计 26 次，
+#   占全部 31 次首块失败的 84%，并把预算啃穿（自动重开第 2 轮只剩 12s 窗口）。
+#   关键事实：这两个模型走 urllib 通道（不在 CFFI_HOSTS 白名单），**没有 libcurl
+#   LOW_SPEED_TIME=30s 硬顶**——28s 这个"卡在硬顶前"的理由对它们根本不成立，
+#   属于被 cffi 规则误伤。urllib 通道放宽到 45s 与 STREAM_IDLE_TIMEOUT_REASONING
+#   对齐（实证安全下限：thinking 模型工具调用组装/长代码 prefill 块间停顿常态 30-40s）。
+#   cffi 通道仍维持 28s（必须 < 30s 硬顶，让换人发生在 curl:(28) 掐断之前）。
+REASONING_SILENCE_S_URLLIB = int(os.environ.get("ROUTER_REASONING_SILENCE_URLLIB", "45"))
 SILENCE_CONFIRM_S_BIG = int(os.environ.get("ROUTER_SILENCE_CONFIRM_BIG", "25"))
 # 🔴 2026-10-06 12:44 多任务并发时更严格：2 个以上任务同时跑时降到 25s
 #   原因：多任务场景下每个卡住的请求都占线程 45s，累积起来 WorkBuddy 客户端
@@ -2352,7 +2480,8 @@ BLACKLIST_MODELS = set(
 )
 
 
-def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False):
+def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
+               capability=""):
     """按梯队顺序产出候选：跳过熔断中/上下文装不下/能力不满足的模型。
 
     🔴 2026-10-05 15:16 新增 skip_weak：当请求命中"复杂任务"特征（多轮/工具/
@@ -2369,6 +2498,13 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False)
         但在通过过滤后按 health_weight(mid) 降序排列。
       · 效果：0% 失败率的模型自动前置，97% 失败率的模型自动沉底。
       · 样本 < _METRICS_MIN_SAMPLES 时权重=1.0，与老梯队顺序等价。
+
+    🔴 2026-12-18 A 方案（萧康拍板）能力软偏好：
+      · capability 非空时，对命中该能力轴且属 S/A 级的模型加成排序
+        （见 capability_bonus，S+0.55 / A+0.30），把对应能力的 S 级模型抬到最前
+        → 首次命中率↑ → 切换次数↓ → token 省。
+      · 只加成分数、不改候选池成员：多模态护栏/弱模型锁/厂商熔断全不受影响；
+        加成幅度小于健康权重差量级，实测差的模型照样沉底。
     """
     models = load_models()
     tiers = load_tiers()
@@ -2461,7 +2597,12 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False)
     #    使用 Python sorted 稳定排序，同权重保持插入顺序
     # 🔴 2026-12-16 软护栏：乘入厂商当日用量系数——某厂商用量越线就整体沉底，
     #    让额度充裕的厂商接棒；只降权不摘除，绝不改 models.json / 不自动拉黑。
-    picked.sort(key=lambda mm: -health_weight(mm.get("id", "")) * _soft_quota_factor(mm.get("id", ""), models))
+    # 🔴 2026-12-18 A 方案：能力软偏好加成（加在健康权重之外，非乘算）——
+    #    命中能力轴的 S/A 级模型上浮；未命中/无能力标签 = 加 0，老行为逐位不变。
+    _cap_on = bool(capability) and capability not in CAPABILITY_NOOP
+    picked.sort(key=lambda mm: -(
+        health_weight(mm.get("id", "")) * _soft_quota_factor(mm.get("id", ""), models)
+        + (capability_bonus(mm.get("id", ""), capability) if _cap_on else 0.0)))
     for m in picked:
         yield m
 
@@ -3062,7 +3203,8 @@ def fix_empty_content(body_text, mid):
     return json.dumps(obj, ensure_ascii=False)
 
 
-def dispatch(payload, excluded=None, deadline_override=None, task_type=""):
+def dispatch(payload, excluded=None, deadline_override=None, task_type="",
+             capability=""):
     """核心调度：按梯队依次尝试，失败即熔断+换下一个；messages 原样透传 => 上下文零丢失。
 
     2026-10-04 加固：
@@ -3255,6 +3397,27 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type=""):
         log("🧠 复杂任务特征命中 -> 跳过弱模型 (multi_turn=%d tools=%d syslen=%d total=%d)"
             % (len(messages), need_tools, len(sys_txt), total_len))
 
+    # 🔴 2026-12-18 A 方案：能力轴归一化 + 软偏好日志（只改排序、不改候选池）
+    #   标签来源：x-task-type 第二段 / 独立 x-capability 头（handler 已解析）
+    capability = (capability or "").strip().lower()
+    if "," in capability:
+        capability = capability.split(",")[0].strip()
+    if capability and capability not in CAPABILITY_AXES:
+        log("🎯 未知能力标签 %r -> 忽略（可选：%s）" % (capability, "/".join(CAPABILITY_AXES)))
+        capability = ""
+    if capability and capability not in CAPABILITY_NOOP:
+        _cap_now = time.time()
+        _cap_axis = _capability_axis_sets().get(capability, set())
+        _cap_grades = _load_capability_grades()
+        _cap_hits = [m for g in ("S", "A") for m in _cap_grades.get(g, ()) if m in _cap_axis]
+        # 同能力标签 5 分钟内只打一条（避免每个请求刷屏；/health 面板始终可见）
+        if _cap_now - (_CAP_LOG_TS.get(capability) or 0) > 300:
+            _CAP_LOG_TS[capability] = _cap_now
+            log("🎯 能力软偏好=%s -> 池内可加成 %d 个（S+%.2f/A+%.2f，仅排序不加过滤）%s"
+                % (capability, len(_cap_hits), CAPABILITY_BONUS["S"], CAPABILITY_BONUS["A"],
+                   (" 候选前列=" + "/".join(_cap_hits[:4])) if _cap_hits else
+                   "（该能力轴无 S/A 级模型，回退常规健康权重排序）"))
+
     # 路由决策快照：/health 面板展示用（最近一次）
     global _last_routing
     _last_routing = {
@@ -3265,6 +3428,7 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type=""):
         "media_count": modality_info["media_count"],
         "skip_weak": skip_weak,
         "need_tools": need_tools,
+        "capability": capability,
     }
 
     last_err = "no candidate"
@@ -3307,7 +3471,8 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type=""):
         # 🔴 2026-10-10 11:25 先缓存候选列表（原代码 while True 里每轮都重新生成，
         #   导致 picked=None 时无法判断"是候选池空"还是"tried 全占"）
         _cand_list = list(candidates(need_tokens, need_tools, skip_weak=skip_weak,
-                                     needs_multimodal=needs_multimodal))
+                                     needs_multimodal=needs_multimodal,
+                                     capability=capability))
         # 🔴 2026-11-14 候选池空兜底（永不停顿最后一道防线）：
         #   任何原因（上下文估算虚高、能力过滤叠加、清单抖动）让候选池为 0，
         #   都不得以「没车」为由直接软着陆。放宽窗口过滤重取、按容量降序，
@@ -4380,9 +4545,23 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_post(self):
         n = int(self.headers.get("Content-Length", 0))
         # 🔴 P0-3（2026-10-19）任务类型通道：content_create / qc 禁路由弱模型
-        _task_type = (self.headers.get("x-task-type") or "").strip().lower()
+        # 🔴 2026-12-18 A 方案（萧康拍板）：请求头第二段 = 能力轴，例：
+        #     x-task-type: content_create,reasoning      （任务类型 + 能力轴）
+        #     x-capability: reasoning                    （只给能力轴，无任务类型）
+        #   旧写法 x-task-type: content_create 完全兼容（第二段缺省 = 无能力偏好）。
+        _tt_raw = (self.headers.get("x-task-type") or "").strip().lower()
+        _tt_parts = [p.strip() for p in _tt_raw.split(",") if p.strip()]
+        _task_type = _tt_parts[0] if _tt_parts else ""
         if _task_type not in ("", "content_create", "qc", "capture", "chat"):
             _task_type = ""
+        _capability = (_tt_parts[1] if len(_tt_parts) > 1 else "") or \
+                      (self.headers.get("x-capability") or "").strip().lower()
+        if _capability not in CAPABILITY_AXES:
+            if _capability and _capability not in _CAP_UNKNOWN_SEEN:
+                _CAP_UNKNOWN_SEEN.add(_capability)
+                log("🎯 忽略未知能力标签 %r（可选：%s）"
+                    % (_capability, "/".join(CAPABILITY_AXES)))
+            _capability = ""
         # 🔴 2026-10-10 20:35 Payload 大小护栏：>20MB 直接拒收 413
         #   症状：客户端传几十 MB base64 图片 → 路由器 OOM → 进程被杀
         #   策略：入口就拒，不让大 payload 进内存
@@ -4408,7 +4587,7 @@ class Handler(BaseHTTPRequestHandler):
         #   流首块失败重试 dispatch 时沿用同一 deadline，防止无限重试拖死客户端
         overall_deadline = time.time() + ROUTER_BUDGET
         status, body, used = dispatch(payload, deadline_override=overall_deadline,
-                                      task_type=_task_type)
+                                      task_type=_task_type, capability=_capability)
         if stream and hasattr(body, "read"):
             # 流式：先窥探首块，识破"200+HTML 拦截页"伪装的流
             # 🔴 2026-10-05：首块读取套 deadline 守护 —— 上游"建连后静默"时不再无限挂死
@@ -4428,7 +4607,7 @@ class Handler(BaseHTTPRequestHandler):
                     first = b""
                     status, body, used = dispatch(
                         payload, deadline_override=overall_deadline,
-                        task_type=_task_type)
+                        task_type=_task_type, capability=_capability)
                     if not (stream and hasattr(body, "read")):
                         if _round < ROUTER_RESTART_ROUNDS:
                             log("🔄 重开轮 dispatch 仍软着陆（%s），准备下一轮重新预算" % used)
@@ -4565,9 +4744,20 @@ class Handler(BaseHTTPRequestHandler):
                                         #   保证换人发生在客户端看到 200 之前
                                         _silence_started = True
                                         if _rc > 0:
-                                            _silence_win = (REASONING_SILENCE_S_BIG
-                                                            if _big_win
-                                                            else REASONING_SILENCE_S)
+                                            # 🔴 2026-12-18 A 方案（萧康拍板）：思考帧流出后静默分支
+                                            #   按通道三档取窗——根治 urllib 推理模型「纯思考无正文」误杀。
+                                            #   · cffi 通道（libcurl 30s 硬顶）：REASONING_SILENCE_S_BIG(28s)，
+                                            #     必须 <30s 保证换人发生在 curl:(28) 掐断之前。
+                                            #   · urllib 推理模型：REASONING_SILENCE_S_URLLIB(45s)——sensenova
+                                            #     双雄走 urllib 无硬顶，旧 28s 属 cffi 规则误伤（11:05-11:08
+                                            #     事故 84% 空流来源），放宽到 45s 与 STREAM_IDLE_TIMEOUT_REASONING 对齐。
+                                            #   · urllib 非推理模型：REASONING_SILENCE_S(20s)，维持原档。
+                                            if _cffi_hard_cap:
+                                                _silence_win = REASONING_SILENCE_S_BIG
+                                            elif used in REASONING_MODELS:
+                                                _silence_win = REASONING_SILENCE_S_URLLIB
+                                            else:
+                                                _silence_win = REASONING_SILENCE_S
                                         else:
                                             _silence_win = (SILENCE_CONFIRM_S_BIG
                                                             if _big_win
@@ -4687,7 +4877,7 @@ class Handler(BaseHTTPRequestHandler):
                             status, body, used = dispatch(
                                 payload, excluded=overall_excluded,
                                 deadline_override=overall_deadline,
-                                task_type=_task_type)
+                                task_type=_task_type, capability=_capability)
                             continue
                         # 🔴 2026-10-20 自动重开：内层 3 候选全失败，若还有重开轮则 break 退内层
                         #   交给外层重开；仅最后一圈才软着陆。
@@ -4712,7 +4902,7 @@ class Handler(BaseHTTPRequestHandler):
                             status, body, used = dispatch(
                                 payload, excluded=overall_excluded,
                                 deadline_override=overall_deadline,
-                                task_type=_task_type)
+                                task_type=_task_type, capability=_capability)
                             continue
                         break
                 # ---- 内层候选循环结束（仍在自动重开外层循环内）----
@@ -4757,6 +4947,7 @@ class Handler(BaseHTTPRequestHandler):
                 log("🖼 视觉请求续流额度放宽 %d -> %d"
                     % (ROUTER_STREAM_CONTINUE_MAX, ROUTER_STREAM_CONTINUE_MAX_VISUAL))
             _cont_used = 0
+            _splice_failed = False  # 🔴 2026-12-18 接驳后新流首帧即败 标记（假完成根因）
             _cont_texts = []        # 已交付 content 文本（续流请求携带）
             _reason_texts = []      # 已交付 reasoning_content（推理模型思考中途中断的证据）
             while True:
@@ -4916,6 +5107,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     log("流中断@%s: %s" % (used, e))
                     terminated_by = "error"
+                    if not got_first:
+                        _splice_failed = True   # 🔴 2026-12-18 接驳后首帧即败（客户端断连）
                 finally:
                     # 🔴 2026-10-06 12:44 关键修复：非正常收尾（idle/ceiling）必须熔断模型！
                     #   旧逻辑只补 [DONE] 让客户端"以为成功"，但正文被截断 → 任务卡住不推进。
@@ -4955,7 +5148,7 @@ class Handler(BaseHTTPRequestHandler):
                 #   每次不续都留"⏸ 续流跳过"日志说明原因，不再静默跳过。
                 _cont_mode = ""
                 if (terminated_by in ("truncated", "idle", "ceiling", "empty")
-                        and got_first and not _saw_error
+                        and got_first and not _saw_error and not _splice_failed
                         and _cont_left > 0 and time.time() - _req_t0 < 540):
                     _has_partial = len("".join(_cont_texts))
                     _has_reason = len("".join(_reason_texts))
@@ -4993,7 +5186,7 @@ class Handler(BaseHTTPRequestHandler):
                     try:
                         _cs, _cb, _cu = dispatch(_cp, excluded=overall_excluded,
                                                  deadline_override=time.time() + 60,
-                                                 task_type=_task_type)
+                                                 task_type=_task_type, capability=_capability)
                         _ok = hasattr(_cb, "read") and 200 <= _cs < 300
                         if _ok:
                             _cfirst = b""
@@ -5009,11 +5202,15 @@ class Handler(BaseHTTPRequestHandler):
                             _ce0, _ct0, _crr0, _cerr = _sse_content_delta(
                                 (_cfirst or b"").decode("utf-8", "replace"))
                             _csniff = (_cfirst or b"").lstrip()[:24].lower()
+                            _empty_first = bool(_cfirst) and (not _cerr) and (not _ct0) and (_ce0 == 0) and (_crr0 == 0)
                             if (not _cfirst or _cerr
                                     or _csniff.startswith(b"<!doctype")
                                     or _csniff.startswith(b"<html")
-                                    or _csniff.startswith(b"<head")):
+                                    or _csniff.startswith(b"<head")
+                                    or _empty_first):
                                 _ok = False
+                                if _empty_first:
+                                    log("⚠️ 续流空头候选@%s（首块 %d 字节无 content/无 tool/无 reasoning）-> 换人" % (_cu, len(_cfirst)))
                         if _ok:
                             _cont_will = True
                             try:
@@ -5052,7 +5249,7 @@ class Handler(BaseHTTPRequestHandler):
                 # 🔴 2026-10-18 21:30 truncated 也补发：curl(28) 砍断的流必须补
                 #   [DONE]（客户端解析器一直在等结束标志）+ 明确告知"回复被中断"。
                 if terminated_by in ("idle", "ceiling", "error", "empty",
-                                     "truncated") and got_first:
+                                     "truncated") and (got_first or _splice_failed):
                     try:
                         if terminated_by == "empty":
                             _notice_txt = " ⚠️ [中继] 该模型返回了空内容，已自动跳过，请重发即可。"
@@ -5062,12 +5259,17 @@ class Handler(BaseHTTPRequestHandler):
                             _notice_txt = " ⚠️ [中继] 上游流中断，已保留已完成部分。"
                         _cont_suffix = (("（已自动续传 %d 次仍未完成，建议重发）" % _cont_used)
                                          if _cont_used else "")
+                        # 🔴 2026-12-18 tool_call 闭合帧：本流已交付 tool_calls 片段（_has_tools）
+                        #   却因截断/断连收尾时，必须补 finish_reason="tool_calls" 的闭合帧，
+                        #   而非 finish_reason="stop"。否则客户端（WorkBuddy）拿到未闭合的
+                        #   tool_calls 块 + 结束标志 -> 误判「Stream ended mid-tool-call」假完成。
+                        _close_finish = "tool_calls" if _has_tools else "stop"
                         notice = json.dumps({
                             "model": used,
                             "choices": [{
                                 "index": 0,
                                 "delta": {"content": _notice_txt + _cont_suffix},
-                                "finish_reason": "stop",
+                                "finish_reason": _close_finish,
                             }],
                         }, ensure_ascii=False)
                         self.wfile.write(("data: %s\n\ndata: [DONE]\n\n" % notice).encode("utf-8"))

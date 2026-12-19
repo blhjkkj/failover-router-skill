@@ -90,7 +90,10 @@ PYPATHS = [
 # 🔧 2026-12-08 skill 化改造：拉起路由的解释器支持环境变量覆盖。
 #   默认仍固定 py314（托管 python 缺 stdlib 会崩，见上方注释），
 #   用户可通过 ROUTER_PYTHON 指定（skill 化：不同机器 Python 路径不同）。
-ROUTER_PYTHON = os.environ.get("ROUTER_PYTHON") or r"C:\Python314\python.exe"  # 拉起路由固定用 py314（托管 python 崩溃）
+# 🔴 2026-12-19 无感化：默认解释器改 pythonw.exe（零窗口），根治切换模型/
+#   自动重启时跳 PowerShell 控制台窗口的根源（旧默认 python.exe 带控制台）。
+#   环境变量 ROUTER_PYTHON 仍可覆盖（高级用户诊断用）。
+ROUTER_PYTHON = os.environ.get("ROUTER_PYTHON") or r"C:\Python314\pythonw.exe"
 
 # 需要清空的代理变量（WorkBuddy 会注入 HTTP_PROXY=127.0.0.1:xxxx，
 # 那个代理只服务 WorkBuddy 自己的隧道，外部请求会被塞进死胡同）

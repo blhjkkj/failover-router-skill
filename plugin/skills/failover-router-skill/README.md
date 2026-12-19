@@ -23,7 +23,14 @@ http://127.0.0.1:8788/v1/chat/completions
 
 ### ⭐ 小白路径：一键上手（30 秒起步）
 
-**前提**：已装 Python 3.10+（勾选 Add to PATH）。没装去 [python.org/downloads](https://www.python.org/downloads/) 装一下。
+**前提（3 样装好即下载即用）**：
+1. Python 3.10+（勾选 *Add to PATH*），没装去 [python.org/downloads](https://www.python.org/downloads/)
+2. `curl_cffi`（过 WAF 用）：`pip install curl_cffi`
+3. 至少 1 个免费模型厂商 Key：`onboarding/PROVIDERS.md`
+
+> 🔴 **零窗口承诺**：本仓库已内置三层 `pythonw` 零窗口守护（计划任务→哨兵→看门狗→router）。
+> 看门狗自动重启 router 默认用 `pythonw.exe`（无控制台），切换模型/崩溃自愈全程**不弹任何窗口**。
+> 详见 `安装前置说明.md`（前置条件 + 验证方法 + 排障）。
 
 ```
 ① 双击「一键上手.bat」   ← 自动探测 Python，拉引导向导
