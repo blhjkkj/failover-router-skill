@@ -5183,34 +5183,52 @@ class Handler(BaseHTTPRequestHandler):
                     log("🔗 续流启动@%s（模式=%s，正文 %d 字符/思考 %d 字符，原因=%s，剩余额度 %d）"
                         % (used, _cont_mode, len(_partial), len(_partial_reason),
                            terminated_by, _cont_left))
-                    try:
-                        _cs, _cb, _cu = dispatch(_cp, excluded=overall_excluded,
-                                                 deadline_override=time.time() + 60,
-                                                 task_type=_task_type, capability=_capability)
-                        _ok = hasattr(_cb, "read") and 200 <= _cs < 300
-                        if _ok:
-                            _cfirst = b""
-                            try:
-                                if isinstance(_cb, _CffiStream):
-                                    _cpread = getattr(_cb, "read1", None)
-                                    _cfirst, _cr = _read_with_deadline(
-                                        lambda n, _t=15: _cpread(n, timeout=_t), 4096, 20)
-                                else:
-                                    _cfirst, _cr = _read_with_deadline(_cb.read, 4096, 20)
-                            except Exception:
+                    # 🔴 2026-12-19 修复「假换人」：旧代码日志写"-> 换人"却直接走收尾，
+                    #   dispatch 只拿一个候选，首块空头即放弃，剩余续流额度白白浪费
+                    #   （实证 10:45 sensenova 空头后还剩 1 次额度就收尾、11:21/32/37/44 同死法）。
+                    #   现：一次续流（额度 _cont_left 已扣 1，不重复扣）内最多试 _CONT_CAND_MAX 个候选，
+                    #   空头/不可用候选加入本地 excluded 让 dispatch 真避开，全部失败才走收尾提示。
+                    _cont_cand_tries = 0
+                    _CONT_CAND_MAX = 4
+                    _cont_excluded = set(overall_excluded or ())
+                    while True:
+                        _cont_cand_tries += 1
+                        _cu = None
+                        _cb = None
+                        _ok = False
+                        try:
+                            _cs, _cb, _cu = dispatch(_cp, excluded=_cont_excluded,
+                                                     deadline_override=time.time() + 60,
+                                                     task_type=_task_type, capability=_capability)
+                            _ok = hasattr(_cb, "read") and 200 <= _cs < 300
+                            if _ok:
                                 _cfirst = b""
-                            _ce0, _ct0, _crr0, _cerr = _sse_content_delta(
-                                (_cfirst or b"").decode("utf-8", "replace"))
-                            _csniff = (_cfirst or b"").lstrip()[:24].lower()
-                            _empty_first = bool(_cfirst) and (not _cerr) and (not _ct0) and (_ce0 == 0) and (_crr0 == 0)
-                            if (not _cfirst or _cerr
-                                    or _csniff.startswith(b"<!doctype")
-                                    or _csniff.startswith(b"<html")
-                                    or _csniff.startswith(b"<head")
-                                    or _empty_first):
-                                _ok = False
-                                if _empty_first:
-                                    log("⚠️ 续流空头候选@%s（首块 %d 字节无 content/无 tool/无 reasoning）-> 换人" % (_cu, len(_cfirst)))
+                                try:
+                                    if isinstance(_cb, _CffiStream):
+                                        _cpread = getattr(_cb, "read1", None)
+                                        _cfirst, _cr = _read_with_deadline(
+                                            lambda n, _t=15: _cpread(n, timeout=_t), 4096, 20)
+                                    else:
+                                        _cfirst, _cr = _read_with_deadline(_cb.read, 4096, 20)
+                                except Exception:
+                                    _cfirst = b""
+                                _ce0, _ct0, _crr0, _cerr = _sse_content_delta(
+                                    (_cfirst or b"").decode("utf-8", "replace"))
+                                _csniff = (_cfirst or b"").lstrip()[:24].lower()
+                                _empty_first = bool(_cfirst) and (not _cerr) and (not _ct0) and (_ce0 == 0) and (_crr0 == 0)
+                                if (not _cfirst or _cerr
+                                        or _csniff.startswith(b"<!doctype")
+                                        or _csniff.startswith(b"<html")
+                                        or _csniff.startswith(b"<head")
+                                        or _empty_first):
+                                    _ok = False
+                                    if _empty_first:
+                                        log("⚠️ 续流空头候选@%s（首块 %d 字节无 content/无 tool/无 reasoning）-> 换人重试 %d/%d"
+                                            % (_cu, len(_cfirst), _cont_cand_tries, _CONT_CAND_MAX))
+                        except Exception as _cex:
+                            _ok = False
+                            log("⚠️ 续流异常@%s: %s -> 换人重试 %d/%d"
+                                % (_cu or used, _cex, _cont_cand_tries, _CONT_CAND_MAX))
                         if _ok:
                             _cont_will = True
                             try:
@@ -5229,15 +5247,22 @@ class Handler(BaseHTTPRequestHandler):
                             _saw_error = False
                             _saw_done = False
                             _done_scan = b""
-                            log("🔗 续流接驳成功@%s（新首块 %d 字节）" % (_cu, len(_cfirst)))
-                        else:
-                            try:
+                            log("🔗 续流接驳成功@%s（第 %d 个候选，新首块 %d 字节）"
+                                % (_cu, _cont_cand_tries, len(_cfirst)))
+                            break
+                        # 候选不可用：排除它再换；候选次数用尽或总时长到 540s 才真正收尾
+                        try:
+                            if _cb is not None:
                                 _cb.close()
-                            except Exception:
-                                pass
-                            log("⚠️ 续流候选不可用@%s -> 走收尾提示" % used)
-                    except Exception as _cex:
-                        log("⚠️ 续流异常@%s: %s -> 走收尾提示" % (used, _cex))
+                        except Exception:
+                            pass
+                        if _cu:
+                            _cont_excluded.add(_cu)
+                        if (_cont_cand_tries >= _CONT_CAND_MAX
+                                or time.time() - _req_t0 >= 540):
+                            log("⚠️ 续流 %d 个候选均不可用（末位=%s）-> 走收尾提示"
+                                % (_cont_cand_tries, _cu or used))
+                            break
                 if _cont_will:
                     continue
 
