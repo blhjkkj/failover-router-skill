@@ -1014,8 +1014,17 @@ NET_BREAK_THRESHOLD = int(os.environ.get("ROUTER_NET_BREAK", "8"))  # 连击硬�
 #   内层 3 候选耗尽 → 不立即软着陆推给用户"请重发即可"，而是休眠等待池内瞬时冷却
 #   （net/empty/server 熔断，多 11-37s）过期 → 重置总预算与排除集 → 整轮重新 dispatch，
 #   给模型恢复窗口。今早 09:02 软着陆时池内冷却仅剩 11-37s，09:04 手动重发即成功，
-#   证明自动重开可自愈。重开轮数 = 1 + ROUTER_RESTART_ROUNDS（默认 2 轮），仅最后一圈才软着陆。
-ROUTER_RESTART_ROUNDS = int(os.environ.get("ROUTER_RESTART_ROUNDS", "1"))  # 额外重开轮数（不含首轮）；默认 1 → 共 2 轮尝试
+#   证明自动重开可自愈。重开轮数 = 1 + ROUTER_RESTART_ROUNDS（默认 3 轮），仅最后一圈才软着陆。
+# 🔴 2026-12-19 萧康拍板方案A：1 → 2（共 3 轮）。
+#   触发：李时珍画像＝带参考图的视觉请求，撞上多模型集体「建连→收 21 字节 role 帧→
+#        不吐正文」静默（13:54~13:59 连续 stream_idle/empty/rate），2 轮把本就小的视觉池
+#        打光 + 旁路也静默 → 软着陆推给用户「请重发即可」。不是路由没救，是耐心不够。
+#   收益：累计休眠 2×20s=40s，足以覆盖池内 net/empty/stream_idle 的 11~37s 瞬时冷却，
+#        让「想到底」的静默模型有恢复窗口后整轮重 dispatch。
+#   代价：最坏耗时 ~120s → ~340s（100s 预算×3 轮 + 2×20s 休眠），仅在「全池全灭」这种
+#        极端场景才吃到；正常任务仍 1-10s 命中，前端表现为持续「思考中」，无告警。
+#   回退：设环境变量 ROUTER_RESTART_ROUNDS=1 即恢复旧行为，或把默认值改回 "1"。
+ROUTER_RESTART_ROUNDS = int(os.environ.get("ROUTER_RESTART_ROUNDS", "2"))  # 额外重开轮数（不含首轮）；默认 2 → 共 3 轮尝试
 ROUTER_RESTART_SLEEP = int(os.environ.get("ROUTER_RESTART_SLEEP", "20"))   # 每轮重开前休眠秒数（等冷却过期）；默认 20s
 # 🔴 2026-10-21 续流（萧康指令"应设计为自动重新开始"延伸到泵流阶段）：
 #   truncated/idle/ceiling 且已交付纯文本时，自动带已交付内容重新 dispatch"无缝续写"，
@@ -1758,6 +1767,44 @@ def _note_vendor_failure(mid, kind, models_cache):
             % (host, _VENDOR_WINDOW_S, len(recent), threshold,
                cooldown_s, mid, kind))
         _save_health()
+
+
+def _pool_exhausted_by_quota():
+    """🔴 2026-12-19 20:xx 额度耗尽型全灭熔断判据（治「重开轮空转拖死客户端」）。
+
+    背景：萧康 16:17 拍板 ROUTER_RESTART_ROUNDS=2（共 3 轮）治「视觉静默软着陆」，
+    代价注释写明「最坏 ~120s→340s，仅全池全灭极端场景吃到」。当晚 20:00 该极端
+    场景成真：傍晚免费额度耗尽，大量模型 quota/dead 冷却到当日 23:59:59。此时
+    重开轮 sleep 20s 完全无效（额度锁到当日末，不是 11~37s 的瞬时冷却），客户端
+    等到超时断开 → 表现为「断开/假完成」，比改动前更差。
+
+    判据：扫描 _health 里「仍在冷却」的模型，若 quota/dead/auth 类（当日末不可
+    恢复）占比 ≥80% 且总数 ≥8，判定为「额度耗尽型全灭」——sleep 无法让它恢复，
+    应立即软着陆，不空转重开。视觉静默场景（net/empty/stream_idle 短冷却为主）
+    占比不达标 → 仍走完整 3 轮重开，萧康拍板的收益完整保留。
+
+    返回：(bool, str)  (是否额度耗尽型全灭, 诊断摘要)
+    """
+    now = time.time()
+    cooling = 0
+    locked = 0
+    kinds = {}
+    for _mid, _h in _health.items():
+        if not isinstance(_h, dict):
+            continue
+        if (_h.get("until") or 0) > now:
+            cooling += 1
+            _k = _h.get("kind") or "?"
+            kinds[_k] = kinds.get(_k, 0) + 1
+            if _k in ("quota", "dead", "auth"):
+                locked += 1
+    diag = "冷却 %d（额度锁定 %d，分布 %s）" % (
+        cooling, locked, ",".join("%s×%d" % (k, n) for k, n in
+                                  sorted(kinds.items(), key=lambda x: -x[1])))
+    # 至少 8 个在冷却、且 ≥80% 是当日末不可恢复类型 → 额度耗尽型全灭
+    if cooling >= 8 and locked / float(cooling) >= 0.8:
+        return True, diag
+    return False, diag
 
 
 # 🔴 2026-10-09 09:52 厂商级 auth 熔断（AMD 全线 403 场景）
@@ -4598,6 +4645,21 @@ class Handler(BaseHTTPRequestHandler):
             used_final_synth = None
             for _round in range(1 + ROUTER_RESTART_ROUNDS):
                 if _round > 0:
+                    # 🔴 2026-12-19 20:xx 额度耗尽型全灭熔断：3 轮重开治的是「瞬时静默」
+                    #   （net/empty 短冷却，sleep 20s 有效）。但若全池是 quota/dead
+                    #   当日末锁定（额度耗尽），sleep 20s 毫无意义，只会把请求拖到
+                    #   客户端超时断开 → 用户看到「断开/假完成」。此时立即软着陆。
+                    _qd, _qdiag = _pool_exhausted_by_quota()
+                    if _qd:
+                        log("🛑 重开熔断：额度耗尽型全灭（%s），跳过 %ds 休眠空转 -> 立即软着陆"
+                            % (_qdiag, ROUTER_RESTART_SLEEP))
+                        _synth_txt = ("⚠️ 中继：本轮全部模型额度已用尽（" + _qdiag
+                                      + "），当日暂不可用。上下文已存档，请稍后或次日重发即可。")
+                        self._send_sse_from_text(
+                            json.dumps({"model": "failover/queue", "choices": [
+                                {"message": {"content": _synth_txt}}]}, ensure_ascii=False),
+                            "failover/queue")
+                        return
                     log("🔄 中继：内层候选耗尽，自动重开第 %d/%d 轮（休眠 %ds 等池内冷却恢复）"
                         % (_round + 1, 1 + ROUTER_RESTART_ROUNDS, ROUTER_RESTART_SLEEP))
                     time.sleep(ROUTER_RESTART_SLEEP)
@@ -5529,7 +5591,8 @@ def _ensure_watchdog_alive():
             + _wd_py + "\"';CurrentDirectory='" + _here + "'}; $p.ProcessId"
         )
         r = _sp.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                    capture_output=True, text=True, timeout=60)
+                    capture_output=True, text=True, timeout=60,
+                    creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0x08000000))  # 🔴 2026-12-20 无窗化：防互监拉 watchdog 时弹黑框
         out = (r.stdout or "").strip().splitlines()
         new_pid = int(out[-1].strip()) if out and out[-1].strip().isdigit() else None
         log("🔧 看门狗互监：检测到看门狗不在（记录 pid=%s），已重新拉起 PID=%s" % (pid, new_pid))

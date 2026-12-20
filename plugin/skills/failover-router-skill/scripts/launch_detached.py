@@ -33,7 +33,7 @@ ENV["PYTHONUNBUFFERED"] = "1"
 
 FLAGS = 0
 for name in ("DETACHED_PROCESS", "CREATE_NEW_PROCESS_GROUP",
-             "CREATE_BREAKAWAY_FROM_JOB"):
+             "CREATE_BREAKAWAY_FROM_JOB", "CREATE_NO_WINDOW"):  # 🔴 2026-12-20 加 CREATE_NO_WINDOW：防拉起路由时弹黑框
     FLAGS |= getattr(subprocess, name, 0)
 
 
@@ -87,7 +87,8 @@ def via_wmi():
         "$p.ProcessId" % (PY, ROUTER, HERE)
     )
     out = sp.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
-                 capture_output=True, text=True, timeout=60)
+                 capture_output=True, text=True, timeout=60,
+                 creationflags=getattr(sp, "CREATE_NO_WINDOW", 0x08000000))  # 🔴 2026-12-20 无窗化：防 WMI 回退弹黑框
     txt = (out.stdout or "").strip().splitlines()
     if txt and txt[-1].strip().isdigit():
         return int(txt[-1].strip())

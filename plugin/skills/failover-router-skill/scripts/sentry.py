@@ -242,6 +242,7 @@ def _pid_is_watchdog(pid):
         r = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
             capture_output=True, text=True, timeout=15,
+            creationflags=CREATE_NO_WINDOW,   # 🔴 2026-12-20 无窗化：父 pythonw 无控制台，防 powershell 弹黑框
             encoding="utf-8", errors="replace",
         )
         out = (r.stdout or "").strip()
@@ -268,6 +269,7 @@ def _stray_watchdog_pids():
         r = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
             capture_output=True, text=True, timeout=20,
+            creationflags=CREATE_NO_WINDOW,   # 🔴 2026-12-20 无窗化：防 powershell 弹黑框
             encoding="utf-8", errors="replace",
         )
         out = r.stdout or ""
@@ -349,6 +351,7 @@ def kill_pid(pid, tag):
     try:
         r = subprocess.run(["taskkill", "/F", "/PID", str(pid)],
                            capture_output=True, text=True, timeout=10,
+                           creationflags=CREATE_NO_WINDOW,   # 🔴 2026-12-20 无窗化：防 taskkill 弹黑框
                            encoding="utf-8", errors="replace")
         log("🔪 %s taskkill /F /PID %s → rc=%s %s"
             % (tag, pid, r.returncode, (r.stdout or "").strip()))

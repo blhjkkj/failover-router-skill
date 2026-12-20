@@ -24,6 +24,14 @@ import urllib.request
 import urllib.error
 from datetime import datetime
 
+# 🔴 2026-12-20 无窗化补齐（切换模型/重启时黑框根治）：
+#   父进程是 pythonw.exe（无控制台），但它 spawn 的 netstat/powershell/taskkill
+#   都是 console 子系统程序——Windows 会为它们**新开一个黑色控制台窗口**并一闪而过。
+#   12-19 只把父解释器换成 pythonw，没管这些子进程，故黑框依旧。
+#   统一给所有同步子进程调用加 CREATE_NO_WINDOW，从根上不创建窗口。
+#   注意：不能与 CREATE_NEW_CONSOLE 同用；这里全是 capture_output 的短命令，安全。
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+
 # 🔧 2026-12-08 skill 化改造：目录自动推导（本文件所在目录即脚本目录）。
 #   原硬编码 r"D:\WorkBuddy\模型接入" 换机器/换目录即失效；
 #   改为 __file__ 派生后，watchdog / router / 日志 / pid 全在同一目录下自动跟随，
@@ -184,7 +192,6 @@ def launch_router():
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
 
-    CREATE_NO_WINDOW = 0x08000000
     DETACHED_PROCESS = 0x00000008
     CREATE_NEW_PROCESS_GROUP = 0x00000200
     flags = CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
@@ -314,6 +321,7 @@ def _listening_pids_8788():
         r = subprocess.run(
             ["netstat", "-ano"],
             capture_output=True, text=True, timeout=8,
+            creationflags=CREATE_NO_WINDOW,   # 🔴 2026-12-20 无窗化：父 pythonw 无控制台，子进程必加否则弹黑框
             encoding="utf-8", errors="replace",   # 🔴 2026-10-17 根治：netstat 输出含
             #   不可解码字节（实测 0xbb@position2）→ 读取线程 UnicodeDecodeError 崩溃 →
             #   r.stdout=None → 旧代码 'NoneType' splitlines 异常 → kill 从未成功 →
@@ -338,6 +346,7 @@ def _listening_pids_8788():
             r = subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
                 capture_output=True, text=True, timeout=10,
+                creationflags=CREATE_NO_WINDOW,   # 🔴 2026-12-20 无窗化：powershell 是 console 程序，无此标志必弹窗
                 encoding="utf-8", errors="replace",
             )
             for line in (r.stdout or "").splitlines():
@@ -363,7 +372,8 @@ def kill_router_by_port() -> bool:
         for pid in pids:
             try:
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                               capture_output=True, timeout=6)
+                               capture_output=True, timeout=6,
+                               creationflags=CREATE_NO_WINDOW)  # 🔴 2026-12-20 无窗化：防 taskkill 弹黑框
                 log(f"kill_router_by_port: 杀掉 PID {pid}（第 {attempt + 1} 轮）")
             except Exception as e:
                 log(f"taskkill PID {pid} 异常: {e}")
@@ -434,6 +444,12 @@ def main():
     code_check_every = 6  # 每 6 次循环（60s）检查一次代码变更
     loop_count = 0
     consecutive_probe_fail = 0  # 业务探针连续失败计数（防抖）
+    # 🔴 2026-12-20 误杀根治：/health 单次 2s 超时在并发高峰（4 路 SSE 流式）时会
+    #   偶发拿不到 ThreadingHTTPServer 调度，旧版一次失败就强杀健康进程 →
+    #   今天实测 9 次假重启、每次 10-15s 中断（stderr 无异常、重启后立刻 200 为铁证）。
+    #   对策：/health 失败先用业务探针二次确认，且连续 2 轮均失败才重启（20s 容忍窗）。
+    consecutive_health_fail = 0
+    HEALTH_FAIL_THRESHOLD = 2
 
     # 🔴 2026-10-10 20:35 代码变更检测：
     #   症状：改 failover_router.py 但忘重启 → 跑的还是老代码 → 修复无效
@@ -499,14 +515,27 @@ def main():
                                 log("⚠️ hang 重启后仍未响应，等下一轮")
                 time.sleep(check_interval)
             else:
-                # 路由不在：走统一重启（含新 PID 身份验证，防"拉起了但没绑上"的假成功）
-                if restart_router("健康检查不在线"):
-                    restart_count += 1
-                    router_code_mtime = get_router_code_mtime()
-                    router_start_time = time.time()
-                    log(f"✅ 中继重新上线（累计 {restart_count} 次）")
-                else:
-                    log("⚠️ 重启未成功，10 秒后再试")
+                # 🔴 2026-12-20 误杀根治：/health 失败 ≠ 路由真死（并发高峰 2s 拿不到调度常见）。
+                #   先用业务探针二次确认：残缺 JSON 会让路由立刻回 4xx，零额度消耗，
+                #   走的是独立业务线程——它若活着，证明 /health 只是瞬时调度延迟。
+                biz_ok = is_business_alive(timeout_s=5)
+                if biz_ok:
+                    consecutive_health_fail = 0
+                    log(f"🩺 /health 未响应但业务探针正常 → 判定瞬时抖动，不重启（避免误杀健康路由）")
+                    time.sleep(check_interval)
+                    continue
+                consecutive_health_fail += 1
+                log(f"⚠️ /health + 业务探针均失败（连续 {consecutive_health_fail}/{HEALTH_FAIL_THRESHOLD} 轮）")
+                if consecutive_health_fail >= HEALTH_FAIL_THRESHOLD:
+                    # 双通道连续确认离线：走统一重启（含新 PID 身份验证，防"拉起但没绑上"假成功）
+                    if restart_router("健康检查+业务探针连续失败（确认离线）"):
+                        restart_count += 1
+                        router_code_mtime = get_router_code_mtime()
+                        router_start_time = time.time()
+                        consecutive_health_fail = 0
+                        log(f"✅ 中继重新上线（累计 {restart_count} 次）")
+                    else:
+                        log("⚠️ 重启未成功，10 秒后再试")
         except KeyboardInterrupt:
             log("看门狗被手动停止")
             break
