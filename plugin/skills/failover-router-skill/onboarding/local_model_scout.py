@@ -28,6 +28,13 @@ import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# 🔴 2026-12-23 无窗化补漏（萧康报「工作中一闪即逝的 PowerShell 黑框」根因）：
+#   本脚本由 RouterAutoHeal 计划任务（pythonw，无控制台）后台拉起，
+#   但它 spawn 的 powershell/nvidia-smi 是 console 程序——不带 CREATE_NO_WINDOW
+#   时 Windows 会为子进程自动分配一个新控制台，即用户看到的那一瞬黑框。
+#   跨平台兜底：非 Windows 上 CREATE_NO_WINDOW 不存在，getattr 取 0 不影响行为。
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 # ---- 硬件探测 ----
 
 def _run_powershell(cmd, timeout=10):
@@ -36,6 +43,7 @@ def _run_powershell(cmd, timeout=10):
         r = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
             capture_output=True, text=True, timeout=timeout,
+            creationflags=CREATE_NO_WINDOW,  # 🔴 无窗化：父 pythonw 无控制台，防 powershell 弹黑框
         )
         out = (r.stdout or "").strip()
         return out if out else None
@@ -68,6 +76,7 @@ def probe_hardware():
         r = subprocess.run(
             ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=8,
+            creationflags=CREATE_NO_WINDOW,  # 🔴 无窗化：nvidia-smi 是 console 程序，防弹黑框
         )
         if r.returncode == 0 and r.stdout.strip():
             gpus = []

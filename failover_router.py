@@ -236,7 +236,10 @@ TIER_TEMPLATE = [
     #    （capabilities.local=true + 端口 11434），并在 candidates() 前置 TCP 探测：
     #    未安装/未启动 → 跳过并打一行日志（不白撞 connection refused）。
     #    本地模型 exempt 于内容任务路由锁（弱模型禁令），但排末位，仅远端全线熔断时才启用。
-    ["qwen2.5:7b"],
+    # Tier 4 本地兜底（本地 qwen 3 款 · C 盘 NVMe · 三重礼貌）
+    #   仅云端全灭/断网时自动启用；正常走云端，不影响用户其他工作。
+    #   qwen3.5:4b=主力(思考可关·创作/合规)  qwen3:4b=备选(快·短问答)  qwen3:1.7b=极速(批处理/JSON)
+    ["local/qwen3.5:4b", "local/qwen3:4b", "local/qwen3:1.7b"],
 ]
 
 # ---------------- 熔断参数 ----------------
