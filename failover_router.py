@@ -107,7 +107,6 @@ TIER_TEMPLATE = [
     #   · 45s→70s 预算：给 3-4 次失败模型 + 1 次可用命中留足余量
     ["sensenova-6.8-flash-lite",             # ① 中文最强 + vision + 商汤稳定 1.1s
      "glm-4.6v-flash",                       # ② Z.ai 视觉+中文稳 1.25s（快速备用）
-     "glm-4.5-flash",                        # ③ Z.ai 免费通用 3.76s
      "ernie-4.5-turbo-32k",                  # ④ 百度长期免费兜底 3.0s
      ],
     # Tier 1 深度长文（2.4~5.5s 档）：长上下文 + 复杂推理
@@ -115,7 +114,8 @@ TIER_TEMPLATE = [
     #   🔴 2026-10-05 15:24：Qwen3.8 系 + glm 系放 agnes-2.0 之前
     #   🔴 2026-10-16 19:40 清理 T0 重复条目（glm-4.5-flash / ernie-4.5-turbo-32k
     #     已在 T0，重复导致 candidates() 每轮多打两条跳过日志）
-    ["Qwen3.8-27B",                          # 2.42s ✅ AMD 27B 强推理（通义千问，中文顶级）
+    ["LongCat-2.6-Flash-Preview",            # 🔴 2026-12-23 19:28 新增 T1 队首：美团 1M ctx + tool✅ + 1.35s + 每日 500 万 token 免费（零点重置）。实测 tool_calls/stream 全通；额度量级远大于 150 次闸门型，放队首做 T0 之后的头号接棒者
+     "Qwen3.8-27B",                          # 2.42s ✅ AMD 27B 强推理（通义千问，中文顶级）
      # 🔴 2026-10-15 14:20 Qwen3.8-Flash-Next / DeepSeek-V4-Flash-Vision-Exp 下沉 T2 队首
      #   （今日 1成9断流 / 4成8断流，且两次拖满 120s 硬顶 → 每次烧光 worker 配额拖死 16 池）
      "glm-5.2",                              # 商汤通道，2.5~13.9s ✅ 多轮稳定（中文强）
@@ -130,12 +130,10 @@ TIER_TEMPLATE = [
      "openai/gpt-oss-20b",                       # 1.89s ✅ NVIDIA GPT-OSS-20B reasoning
      # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-alpha/beta/3.0-pro 移除（收费档，按原价计费）
      # 🔴 2026-10-16 10:00 新增（每日跟进 automation 实测 200 稳定）
-     "stepfun-ai/step-5-preview",                # 4.56s ✅ NVIDIA 上的阶跃 Step 5 Preview（P0 大事件：600B MoE · 1M 上下文 · AA 开源前三 · WorkBuddy 独家限免至 10-25）
      "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",  # 1.39s ✅ NVIDIA Nemotron-3.5-Super-VL-120B-A12B（视觉语言 MoE 新旗舰，比 nemotron-3-super-120b 快且支持视觉）
      # 🔴 2026-10-24 10:00 新增（每日跟进 automation 实测 200 稳定）
      "nvidia/nemotron-3.5-bolt-e4b",              # 0.85-2.19s ✅ NVIDIA Nemotron-3.5-Bolt-E4B MoE A4B 极速非推理（补 nemotron 家族 T1 末位，非视觉）
      # 🔴 2026-11-21 10:00 新增（每日跟进 automation 实测 200 稳定；非推理）
-     "nvidia/ising-calibration-1.5-31b",          # 0.5-4.4s ✅ NVIDIA Ising-Calibration-1.5-31B（数学/校准，512 复测 3/3 中文通过，reasoning_len=0）
      # 🔴 2026-11-27 10:00 新增（每日跟进 automation 实测 200 稳定；非推理文本档）
      "Hy4-flash",                                 # AMD 端点 Hy4-flash（11-27 实测 max_tokens=10 即出 "Hi there!"，非推理；与腾讯 hy4-flash 不同厂商不同 id，供应商冗余）
      # 🔴 2026-11-30 10:00 新增（每日跟进 automation 实测 200 稳定；视觉多模态·非推理）
@@ -153,14 +151,11 @@ TIER_TEMPLATE = [
      "glm-4.7-flash",                        # Z.ai，25s 超时
      "deepseek-v4-flash",                    # 🔴 2026-10-09 新增：商汤通道 DeepSeek 推理
      "deepseek-flash",                       # 🔴 2026-10-09 新增：商汤通道 DeepSeek 新命名
-     "meta/llama-3.2-90b-vision-instruct",   # 90B 冷启动慢，常 25s 超时
-     "deepseek-ai/deepseek-v4.1-flash",      # NVIDIA 侧 284B，34s 结构性超时，仅复活候选
      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",  # 🔴 2026-10-10 15:20 沉底：30-40s 慢+hang 风险
      # 🔴 2026-10-11 10:00 新增（每日跟进 automation 实测 200 稳定）
      "DeepSeek-V4-Flash",                    # AMD 4s   DeepSeek V4-Flash（比 V4.1-Flash 快 8 倍）
      "hunyuan-role-latest",                  # 1s    TokenHub Hunyuan Role 角色扮演专精
      # 🔴 2026-10-12 10:00 新增（每日跟进 automation 实测 200 稳定）
-     "meta/muse-glimmer-30b",                # 14.5s NVIDIA Muse Glimmer-30B 慢但可用
      "deepseek-v4-pro-202606",               # 3.34s TokenHub DeepSeek V4-Pro 202606 新版（推理）
      "glm-5v-turbo",                         # 28.7s TokenHub GLM-5V Turbo（视觉+慢）
      "mimo-v2.5-pro",                        # 8.97s TokenHub MiMo V2.5 Pro（慢）
@@ -184,17 +179,12 @@ TIER_TEMPLATE = [
      "sensenova-6.8-flash",                     # 🔴 2026-11-03 新增：商汤 SenseNova 6.8-Flash（8/8 目录 +1；512 复测 2.7s content=72 字 reasoning_tokens=71；推理型，T2 末位观察；与 6.8-Flash-Lite 同端点同 key）
      # 🔴 2026-11-05 新增（每日跟进 automation 实测 200 稳定；两模型均深度推理型，配额足够即可用）
      "glm-5.3",                                 # 商汤 SenseNova 目录 +1（9/8）；2048 复测：秋养生 27.58s/695字/rk=1311 · 四神汤 9.53s/295字/rk=609；深度推理，T2 末位观察；与 glm-5.2 同端点同 key
-     "hy4",                                     # 腾讯 TokenHub 目录 +1（126/125）Hy4 正式版 11-04 上线并限免至 11-15；2048 复测：秋养生 41.78s/1016字/rk=1310 · 四神汤 15.87s/475字/rk=433；慢+推理+视觉（观察期暂不开放视觉路由），T2 末位观察
      # 🔴 2026-11-11 新增（每日跟进 automation 实测 200 稳定）
      "ernie-5.5-flash-preview",                 # 百度千帆 目录 +1（28/27）ERNIE 5.5 Flash Preview；512 复测：四神汤 3.23s/茯苓芡实莲子山药✅ · 张仲景 1.71s/东汉末年✅ · 秋养生 3.85s 空(rk=513 烧光)；深度推理型，T2 末位观察；千帆久违可用新档（独立预览档）
      # 🔴 2026-11-12 新增（每日跟进 automation 实测 200 稳定）
      "ernie-light-dt-1.0",                      # 百度千帆 目录 +3（31/28）ERNIE Light DT 1.0；512 复测 1/3 中文（张仲景 282字/东汉末年✅，另 2 次 rk=513 烧光），2048 复测 3/3 全对（四神汤 334字/rk=920 · 张仲景 167字/rk=281 · 立秋养生 695字/rk=1240）；深度推理型，T2 末位观察；千帆免费新档（同 5.5-preview 独立预览模式）
      # 🔴 2026-11-17 新增（每日跟进 automation 实测 200 稳定；TokenHub 目录 +1 = Hy4 flash 11-16 新发）
-     "hy4-flash",                             # 腾讯 TokenHub Hy4 flash 正式版 11-16 新发（224B/12B 激活/1M 原生多模态）；初测 200 空（rk=10 烧光预算），2048 复测 3/3 全对（四神汤 152字/rk=92 · 张仲景 54字/rk=70 · 立秋养生 1396字/rk=465）；深度推理型，T2 末位观察；与 hy4 同端点同 key
      # 🔴 2026-11-20 10:00 新增（每日跟进 automation 实测 200 稳定；三模型均推理型，T2 末位观察）
-     "mistralai/mistral-large-4-1t-a52b",     # NVIDIA Mistral Large 4 1T·A52B（512 复测 2.48s，content 有效 + reasoning_content；推理型）
-     "glm-5.3-flash",                         # TokenHub GLM-5.3-Flash（512 复测 4.98s，GLM 自述 content + finish_reason stop；推理型）
-     "deepseek-v4.1-flash",                   # TokenHub DeepSeek V4.1 Flash（512 复测 1.58s，content 有效 + reasoning_content；推理型）
      # 🔴 2026-11-21 10:00 新增（每日跟进 automation 实测 200 稳定；推理型，T2 末位观察）
      # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-theta 移除（收费档，按原价计费）
      # 🔴 2026-12-02 10:00 新增（每日跟进 automation 实测 200 稳定；三模型均推理型，T2 末位观察）
@@ -206,6 +196,7 @@ TIER_TEMPLATE = [
      "glm-5.4",                               # TokenHub GLM-5.4（12-04 实测 mt=512 200 content=199+rl=1149，mt=10 空(rl=59 烧光) 推理型；1M 上下文，支持视觉）
      # 🔴 2026-12-05 10:00 新增（每日跟进 automation 实测 200 稳定；推理型，T2 末位观察）
      "Qwen4-35B-A3B",                          # AMD Qwen4-35B-A3B（12-05 实测 mt=10 空(rl=41 烧光)/512 中文 1.41s/34字/rl=236/1024 0.94s，4/4 稳定；推理型；Qwen4 家族 35B总参/3B激活 MoE）
+     "LongCat-2.5",                            # 🔴 2026-12-23 19:28 新增 T2 底牌：美团 1M ctx + tool✅ + 推理。⚠️ 额度=实名一次性 1000 万，官方明示用尽后转按量计费（¥2/M 入 ¥8/M 出）→ OFFICIAL_FREE_QUOTA 闸门 40 次/日 兜底防吃穿
      # ⚠️ DeepSeek-V4.1-Flash (AMD) 已 2026-10-05 15:42 提到 T0 首位
      ],
     # Tier 3 四线：欠费/余额不足/网络阻断的复活候选（保留不删，冷却结束自动回位）
@@ -224,11 +215,16 @@ TIER_TEMPLATE = [
      #   （hy-mt2-pro 与用户截图回复一字不差；plus 同病；lite 也无解题能力）。
      #   翻译专用模型不应混通用对话池，如后续需要翻译能力走独立专用路由。
      # 🔴 2026-11-16 降级：NVIDIA/AMD 端点大清理，以下 5 模型实测确认退役（不移除，留 T3 复活候选）
-     "google/diffusiongemma-26b-a4b-it",         # 11-16 实测 410 Gone（NVIDIA EOL，原 T1）
      "Qwen3.8-Flash-Next",                       # 11-16 实测 404 not available（AMD 下架，原 T2 队首）
      "DeepSeek-V4-Flash-Vision-Exp",             # 11-16 实测 400 not supported（AMD 下架，原 T2）
      "meta/llama-3.2-11b-vision-instruct",       # 11-16 实测 410 Gone（NVIDIA EOL，原 T2）
-     "nvidia/z-ai/glm-5.3-flash",                # 11-16 实测 404 死链（双前缀；原 T2）
+     # 🔴 2026-12-24 10:25 硅基流动新 key（pk-aczn...DOL）接入兜底位：
+     #   官方 pricingApiItems 实时价 input/output 均 0.000000 + 新 key 实测 tool_calls 200；
+     #   白名单 SILICONFLOW_FREE_WHITELIST 硬锁这 4 条，绝不放行任何付费变体。
+     "Qwen/Qwen3-8B",                           # 32K · 默认推理 · tool 200
+     "Qwen/Qwen2.5-7B-Instruct",                # 32K · 0.30s · tool 200 · 流式 200
+     "THUDM/GLM-4-9B-0414",                     # 32K · 0.17s · tool 200
+     "Qwen/Qwen3.5-4B",                         # 256K · 默认推理 · tool 200（铁律6三处已登记）
      ],
     # Tier 4 本地兜底：断网也能跑（需先启动 ollama）
     # 🔴 2026-10-19 P0-3 曾移除幽灵 "qwen2.5:7b"（models.json 无此 id → 静默跳过＝永远选不中）
@@ -318,6 +314,221 @@ def _parse_6004_reset(body, now=None):
         except (ValueError, TypeError):
             pass
     return None
+
+
+# ==================== 🔴 2026-12-24 通道一：限流型厂商差异化处理 ====================
+# 背景：agnes / AMD / NVIDIA 等厂商大多只是「瞬时并发限流（rpm/tpm）」，
+#   既不是额度耗尽、也不是云宕机。旧版 rate 与 net/server/quota 共用一套厂商
+#   聚合熔断（2 次 429 → 整厂 60s），且冷却到期后多个模型同时回池「复活第一枪」
+#   又把同一台限流的云打爆 → 形成限流抖动循环；上游 Retry-After / reset 时刻
+#   也被忽略，固定 30s 后照撞。
+# 处理流程（五步闭环）：
+#   ① 分类：429 精确区分 rate / rate_6004 / quota_*，不把限流误判成欠费
+#   ② 单模型：优先按 Retry-After / reset 时刻精确冷却，否则走档案短冷却
+#   ③ 厂商：仅同窗多个模型都撞 rate 才按厂商档案聚合，阈值/冷却按厂商分级
+#   ④ 半开：冷却到期只放行 1 个权重最高的模型探路，不整厂一次性放开
+#   ⑤ 复位：探路成功立即清厂商熔断/半开；探路失败续冷（上限 300s）
+VENDOR_RATE_PROFILES = {
+    # threshold: 同窗 rate 事件数阈值；window: 统计窗；cooldown: 厂商冷却；
+    # half_open: 冷却到期后的半开观察窗（秒）
+    "apihub.agnes-ai.cn":       {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+    "developer.amd.com.cn":     {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+    "integrate.api.nvidia.com": {"threshold": 2, "window": 120, "cooldown": 45, "half_open": 60},
+    "api.qnaigc.com":           {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+    "token.sensenova.cn":       {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+    "api.longcat.chat":         {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+}
+DEFAULT_RATE_PROFILE = {"threshold": 3, "window": 180, "cooldown": 60, "half_open": 60}
+# host -> {"until": ts, "probe": mid|None}；只在限流厂商熔断期间存在
+_VENDOR_HALFOPEN = {}
+# 单模型精确限流重置时刻（classify 写入 _last，mark_fail 消费，5s 新鲜度校验）
+_RATE_RESET_UNTIL = {"_last": None, "_ts": 0.0}
+_RATE_RESET_LOCK = threading.Lock()
+
+
+def _rate_profile(host):
+    return VENDOR_RATE_PROFILES.get(host, DEFAULT_RATE_PROFILE)
+
+
+def _parse_rate_reset(body, headers=None, now=None):
+    """解析限流重置时刻 / Retry-After 秒数，返回 unix 秒；失败返回 None。
+
+    覆盖三类常见形态：
+      · HTTP header Retry-After: 12 / Wed, 21 Oct ... GMT
+      · body {"retry_after": 12, "retryAfterMs": 12000, "reset_time": 17980...}
+      · body "rate limit reset at YYYY-MM-DD HH:MM:SS" / "请于 ... 后重试"
+    只接受 (now, now+3600] 的合理窗口，避免上游陈旧时刻导致立即复活空撞。
+    """
+    now = now or time.time()
+    txt = body if isinstance(body, str) else json.dumps(body or {}, ensure_ascii=False)
+    txt = txt or ""
+    # 1) Retry-After 头优先（RFC 7231）
+    if headers:
+        try:
+            ra = None
+            for k, v in headers.items():
+                if str(k).lower() == "retry-after":
+                    ra = str(v).strip()
+                    break
+            if ra and re.fullmatch(r"\d+(?:\.\d+)?", ra):
+                d = float(ra)
+                if 0 < d <= 3600:
+                    return now + d
+            elif ra:
+                from email.utils import parsedate_to_datetime
+                try:
+                    ts = parsedate_to_datetime(ra).timestamp()
+                    if now < ts <= now + 3600:
+                        return ts
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    # 2) body 里的秒/毫秒字段
+    try:
+        j = json.loads(txt) if txt.lstrip().startswith("{") else {}
+        if isinstance(j, dict):
+            for k in ("retry_after", "retryAfter", "retry_after_seconds", "reset_after", "wait_seconds"):
+                v = j.get(k)
+                if isinstance(v, (int, float)) and 0 < v <= 3600:
+                    return now + float(v)
+                if isinstance(v, str) and re.fullmatch(r"\d+(?:\.\d+)?", v.strip()):
+                    d = float(v.strip())
+                    if 0 < d <= 3600:
+                        return now + d
+            for k in ("retry_after_ms", "retryAfterMs", "reset_after_ms"):
+                v = j.get(k)
+                if isinstance(v, (int, float)) and 0 < v <= 3600000:
+                    return now + float(v) / 1000.0
+            for k in ("reset_time", "reset_at", "resets_at"):
+                v = j.get(k)
+                if isinstance(v, (int, float)):
+                    ts = float(v)
+                    if ts > 1e12:
+                        ts /= 1000.0
+                    if now < ts <= now + 3600:
+                        return ts
+            # 嵌套一层（常见 {"error":{"message":"...","retry_after":15}}）
+            for v in j.values():
+                if isinstance(v, dict):
+                    for k2 in ("retry_after", "retryAfter", "retry_after_seconds", "reset_after"):
+                        v2 = v.get(k2)
+                        if isinstance(v2, (int, float)) and 0 < v2 <= 3600:
+                            return now + float(v2)
+                    for k2 in ("reset_time", "reset_at", "resets_at"):
+                        v2 = v.get(k2)
+                        if isinstance(v2, (int, float)):
+                            ts = float(v2)
+                            if ts > 1e12:
+                                ts /= 1000.0
+                            if now < ts <= now + 3600:
+                                return ts
+    except Exception:
+        pass
+    # 3) 文本时刻（复用 6004 解析器，窗口收窄到 1h）
+    ts = _parse_6004_reset(txt, now=now)
+    if ts and ts <= now + 3600:
+        return ts
+    m = re.search(r"(?:请于|将在|after|in)\s*(\d+(?:\.\d+)?)\s*(?:秒|s|sec|seconds?)\s*(?:后)?(?:重试|再试|retry)?", txt, re.I)
+    if m:
+        d = float(m.group(1))
+        if 0 < d <= 3600:
+            return now + d
+    return None
+
+
+def _vendor_halfopen_reset(host):
+    """厂商探路成功后复位限流熔断/半开状态。"""
+    with _state_lock:
+        _VENDOR_HALFOPEN.pop(host, None)
+        _VENDOR_COOLDOWN.pop(host, None)
+        _VENDOR_FAILURES.pop(host, None)
+
+
+# ==================== 🔴 2026-12-24 通道二：动态目录漂移处理 ====================
+# 背景：Agnes / AMD / NVIDIA 等厂商的模型目录经常上下架。旧版只能等撞 404/410
+#   才被动判 dead，且 dead 锁到当日末、次日 0 点又全部复活重新撞一遍；
+#   新上架模型则完全靠人工发现。
+# 处理流程（四步闭环）：
+#   ① 被动确认：404/410（且非近 600s 成功过的请求侧错配）写入持久墓碑
+#      .dead_catalog.json，跨天不再复活空撞
+#   ② 主动探测：维护线程每 30min 对动态目录厂商 GET /v1/models，
+#      写 .catalog_drift.json 漂移报告（下架候选 / 新上架候选）
+#   ③ 复活销碑：上游目录重新出现墓碑 id → 自动销墓碑 + 清 dead 冷却
+#   ④ 人工准入：新上架模型**只报告不自动接入**（铁律 31/34：必须先查官方
+#      价格页 + 实测免费 + 人工确认，绝不自动改 models.json / 梯队，防误扣费）
+CATALOG_DYNAMIC_HOSTS = (
+    "apihub.agnes-ai.cn",
+    "developer.amd.com.cn",
+    "integrate.api.nvidia.com",
+    "api.qnaigc.com",
+    "token.sensenova.cn",
+    "api.longcat.chat",
+    "api.siliconflow.cn",
+    "api-inference.modelscope.cn",
+)
+CATALOG_PROBE_INTERVAL_S = int(os.environ.get("ROUTER_CATALOG_INTERVAL", "1800"))
+CATALOG_FILE = os.environ.get("ROUTER_CATALOG_FILE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), ".catalog_drift.json")
+DEAD_CATALOG_FILE = os.environ.get("ROUTER_DEAD_CATALOG_FILE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), ".dead_catalog.json")
+_dead_catalog = {}            # mid -> {"host", "first", "last", "hits"}
+_dead_catalog_ts = 0.0
+_LAST_CATALOG_REPORT = {}     # host -> 上次报告的指纹（无变化不刷日志）
+
+
+def _atomic_json_write(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def _dead_catalog_load():
+    global _dead_catalog, _dead_catalog_ts
+    if not os.path.isfile(DEAD_CATALOG_FILE):
+        return
+    try:
+        with open(DEAD_CATALOG_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            _dead_catalog = {k: v for k, v in d.items() if isinstance(v, dict)}
+            _dead_catalog_ts = os.path.getmtime(DEAD_CATALOG_FILE)
+    except Exception as e:
+        log("⚠️ 死模型墓碑加载失败（不阻塞路由）: %s" % e)
+
+
+def _dead_catalog_save():
+    """仅服务实例写盘（与 _PROMO_DAILY_PERSIST 同保护），离线 import 绝不覆盖生产墓碑。"""
+    if not _PROMO_DAILY_PERSIST:
+        return
+    try:
+        _atomic_json_write(DEAD_CATALOG_FILE, _dead_catalog)
+    except Exception as e:
+        log("⚠️ 死模型墓碑落盘失败: %s" % e)
+
+
+def _dead_catalog_tombstone(mid, host):
+    now = time.time()
+    e = _dead_catalog.get(mid)
+    if e:
+        e["last"] = now
+        e["hits"] = int(e.get("hits", 1)) + 1
+    else:
+        _dead_catalog[mid] = {"host": host, "first": now, "last": now, "hits": 1}
+    _dead_catalog_save()
+
+
+def _dead_catalog_revive(mid):
+    if mid in _dead_catalog:
+        _dead_catalog.pop(mid, None)
+        _dead_catalog_save()
+        return True
+    return False
+
+
 MAX_CONTEXT_SHRINK = 2   # 上下文超限时最多裁剪重试次数
 
 # ---------------- 推理模型保护（2026-10-04 23:20）----------------
@@ -341,7 +552,7 @@ REASONING_MODELS = {
     "deepseek-ai/DeepSeek-R1", "DeepSeek-V4.1-Flash",
     "DeepSeek-V4-Flash-Vision-Exp",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-    "glm-5.3-flashx", "glm-5.3-flash",
+    "glm-5.3-flashx",
     # 🔴 2026-12-04 10:00 新增（每日跟进 automation 实测 200；推理型）
     "glm-5.4",            # TokenHub GLM-5.4（12-04 实测 mt=512 content=199+rl=1149，推理型）
     # 🔴 2026-10-09 10:30 新增（从免费清单实测接入）
@@ -375,17 +586,12 @@ REASONING_MODELS = {
     #   ping/agent 占位小请求（mt=20~99）正文必空 → fix_empty_content 短 reasoning 不搬 →
     #   判 empty 白白换人；② 思考停顿 30s+ 拿不到 REASONING 45s 宽容档被误砍；
     #   ③ 复杂任务 mt 抬升 4000 不生效）
-    "stepfun-ai/step-5-preview",
     "minimaxai/minimax-m3.1-flash",  # 🔴 2026-10-31 新增：NVIDIA MiniMax M3.1 Flash（10-26 曾观测 reasoning 85-268，同家族 Tencent minimax 已登记，保守一致）
     "sensenova-6.8-flash",           # 🔴 2026-11-03 新增：商汤 SenseNova 6.8-Flash（512 复测 reasoning_tokens=71，推理型）
     "glm-5.3",                       # 🔴 2026-11-05 新增：商汤 SenseNova GLM-5.3（2048 复测 rk=609-1311，推理型）
-    "hy4",                           # 🔴 2026-11-05 新增：腾讯混元 Hy4 正式版（2048 复测 rk=433-1310，推理型）
     "ernie-5.5-flash-preview",       # 🔴 2026-11-11 新增：百度千帆 ERNIE 5.5 Flash Preview（512 复测 rk=216-513，深度推理型）
     "ernie-light-dt-1.0",            # 🔴 2026-11-12 新增：百度千帆 ERNIE Light DT 1.0（2048 复测 rk=281-1240，深度推理型）
-    "hy4-flash",                     # 🔴 2026-11-17 新增：腾讯混元 Hy4 flash（2048 复测 rk=70-465，深度推理型）
     # 🔴 2026-11-20 10:00 新增（每日跟进 automation 实测 200，512 复测 reasoning_content 消耗）
-    "mistralai/mistral-large-4-1t-a52b",   # NVIDIA Mistral Large 4 1T·A52B（512 复测 2.48s，content 有效 + reasoning_content）
-    "deepseek-v4.1-flash",                 # TokenHub DeepSeek V4.1 Flash（512 复测 1.58s，content 有效 + reasoning_content）
     # 🔴 2026-12-10 萧康拍板：agnes-2.5-pro-theta 移除（收费档）
     # 🔴 2026-12-02 10:00 新增（每日跟进 automation 实测 200，均推理型：512 复测 reasoning_content 有消耗）
     "step-5",                              # TokenHub Step 5 正式版（中文 2.6s，rl=218；推理型）
@@ -393,6 +599,9 @@ REASONING_MODELS = {
     "Inkling-2-Mini",                      # AMD Inkling-2-Mini（中文 4.7s，rl=834；推理型）
     "thinkingmachines/inkling-2-small",    # 🔴 2026-12-03 新增：NVIDIA thinkingmachines Inkling-2-Small（512 复测 reasoning_content 有消耗，rl=254；推理型）
     "Qwen4-35B-A3B",                       # 🔴 2026-12-05 新增：AMD Qwen4-35B-A3B（12-05 实测 mt=10 空(rl=41 烧光)/512 中文有效，推理型）
+    "LongCat-2.6-Flash-Preview",           # 🔴 2026-12-23 19:28 新增：美团 LongCat 2.6 Flash（实测"3个苹果"算术题 reasoning_tokens=162，默认思考开；须吃 40s 首块窗 + 4000 mt 下限）
+    "LongCat-2.5",                         # 🔴 2026-12-23 19:28 新增：美团 LongCat 2.5（实测 reasoning_content 有内容，1M ctx；T2 底牌位）
+    "Qwen/Qwen3.5-4B",                     # 🔴 2026-12-24 10:20 新增：硅基流动官方实时价 0/0，实测默认思考（reasoning_tokens=244），须吃 40s 首块窗 + mt 下限
     # glm-5.3-flash（TokenHub）小写 id 已在 line 271 集合内（与 Z.ai/AMD 同名共用），无需重复
 }
 # 🔴 2026-10-05 15:16 分层 max_tokens 下限（参照官方文档）
@@ -409,7 +618,7 @@ MAX_TOKENS_FLOOR = {
     "deepseek-ai/DeepSeek-R1": 2000, "DeepSeek-V4.1-Flash": 2000,
     "DeepSeek-V4-Flash-Vision-Exp": 2000,
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": 2000,
-    "glm-5.3-flashx": 2000, "glm-5.3-flash": 2000,
+    "glm-5.3-flashx": 2000,
     # 第二档：Agnes 家族（官方默认输出 4096，抬到 800 足够日常）
     "agnes-2.5-flash": 1500,
     "agnes-2.5-pro": 1500,
@@ -418,16 +627,13 @@ MAX_TOKENS_FLOOR = {
     # 第三档：视觉/长上下文模型（多模态 token 消耗大）
     "MiniCPM5-2B": 1200,
     "meta/llama-3.2-11b-vision-instruct": 1200,
-    "meta/llama-3.2-90b-vision-instruct": 1200,
     "nvidia/nemotron-3-ultra-550b-a55b": 2048,
     # 第四档：其他（默认）
     "Qwen3.8-27B": 2048,
     "Qwen3.8-Flash-Next": 2048,
     "poolside/laguna-xs-2.1": 2048,
     "MiMo-V2.6-Flash": 2048,
-    "glm-4.5-flash": 2048,
     "GLM-5.3-Flash": 2048,
-    "deepseek-ai/deepseek-v4.1-flash": 2048,
     "hy3": 2048, "hy4-preview": 2048, "kimi-k2.8-preview": 2048,
     "minimax-m2.7": 2048, "qwen2.5:7b": 2048,
     # （原 "step-5-preview" 无前缀幽灵条目 2026-10-16 19:30 删除；
@@ -443,10 +649,12 @@ MAX_TOKENS_FLOOR = {
     "nvidia/nemotron-3.5-lightning-30b-a3b": 2048,
     "DeepSeek-V4-Flash": 2048,
     "hunyuan-role-latest": 2048,
+    # 🔴 2026-12-23 19:28 美团 LongCat（推理型 + 1M ctx/256K 输出，mt 给小必被思考吃光）
+    "LongCat-2.6-Flash-Preview": 2048,
+    "LongCat-2.5": 2048,
+    "Qwen/Qwen3.5-4B": 2048,               # 🔴 2026-12-24：硅基免费推理模型，实测 reasoning_tokens=244
     # 🔴 2026-10-12 10:00 新增（每日跟进 automation 实测 200 稳定）
-    "google/diffusiongemma-26b-a4b-it": 1200,     # 视觉模型
     "openai/gpt-oss-20b": 2000,                    # 推理型
-    "meta/muse-glimmer-30b": 2048,
     "agnes-2.5-pro-alpha": 1500,
     "agnes-2.5-pro-beta": 1500,
     "agnes-3.0-flash-max": 1500,
@@ -471,26 +679,18 @@ MAX_TOKENS_FLOOR = {
     # 🔴 2026-10-15 10:00 新增（每日跟进 automation 实测 200 稳定）
     "agnes-3.0-pro": 1500,                         # Agnes 家族统一 1500 下限
     # 🔴 2026-10-16 10:00 新增（每日跟进 automation 实测 200 稳定）
-    "stepfun-ai/step-5-preview": 2048,             # StepFun 600B MoE 通用（1M 上下文，长任务友好）
     "deepseek-v4.1-flash-1017": 2000,              # 🔴 2026-10-19 Qianfan 独立限免，推理型
     "minimax-m3.1-flash": 2000,                     # 🔴 2026-10-20 TokenHub MiniMax M3.1 Flash 独立限免，推理型
     "kimi-k3.1-pro": 2000,                        # 🔴 2026-10-25 TokenHub Kimi K3.1 Pro 独立限免，推理型
     "kimi-k3.1-pro-highspeed": 2000,              # 🔴 2026-10-25 TokenHub Kimi K3.1 Pro Highspeed 独立限免，推理型
     "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": 1200,  # 视觉模型（多模态 token 消耗大）
-    "nvidia/z-ai/glm-5.3-flash": 2048,             # 通用（非推理型，实测 5.8s 稳）
     "nvidia/nemotron-3.5-bolt-e4b": 2048,           # 🔴 2026-10-24 NVIDIA Nemotron-3.5-Bolt-E4B（非推理型，与 lightning-30b-a3b 同家族）
     "minimaxai/minimax-m3.1-flash": 2000,           # 🔴 2026-10-31 NVIDIA MiniMax M3.1 Flash 独立限免，推理型（10-26 观测 reasoning 85-268，保守一致）
     "sensenova-6.8-flash": 2000,                     # 🔴 2026-11-03 商汤 SenseNova 6.8-Flash 推理型（512 复测 reasoning_tokens=71）
-    "hy4": 2048,                                     # 🔴 2026-11-05 腾讯混元 Hy4 正式版（推理型慢档；glm-5.3 已在上方 2048 惰性条目，现转为活跃）
     "ernie-5.5-flash-preview": 2048,                 # 🔴 2026-11-11 百度千帆 ERNIE 5.5 Flash Preview（深度推理型，512 下可烧光预算）
     "ernie-light-dt-1.0": 2048,                      # 🔴 2026-11-12 百度千帆 ERNIE Light DT 1.0（深度推理型，512 下可烧光预算）
-    "hy4-flash": 2048,                               # 🔴 2026-11-17 腾讯混元 Hy4 flash（深度推理型，512 下可烧光预算）
     # 🔴 2026-11-20 10:00 新增（每日跟进 automation 实测 200，推理型 max_tokens 需抬档防烧光）
-    "mistralai/mistral-large-4-1t-a52b": 2048,       # NVIDIA Mistral Large 4 1T·A52B（推理型，512 复测 content 有效）
-    "glm-5.3-flash": 2048,                           # TokenHub GLM-5.3-Flash（推理型，512 复测 content 有效）
-    "deepseek-v4.1-flash": 2048,                     # TokenHub DeepSeek V4.1 Flash（推理型，512 复测 content 有效）
     # 🔴 2026-11-21 10:00 新增（每日跟进 automation 实测 200）
-    "nvidia/ising-calibration-1.5-31b": 2048,        # NVIDIA Ising-Calibration-1.5-31B（非推理型）
     "agnes-2.5-pro-theta": 1500,                     # Agnes 家族统一 1500 下限（推理型）
     "hunyuan-turbos-vision-video-20250728": 2048,    # 🔴 2026-11-30 每日跟进新增：TokenHub 混元 TurboS Vision-Video（视觉多模态·非推理，抬档防多模态烧光）
     # 🔴 2026-12-02 10:00 新增（每日跟进 automation 实测 200，推理型 max_tokens 需抬档防烧光）
@@ -582,12 +782,9 @@ CAPABILITY_GRADES = {
     ],
     "A": [
         "sensenova-6.8-flash-lite",   # ok=11749 dur=9.5s 视觉+推理
-        "stepfun-ai/step-5-preview",  # ok=1860  dur=13.4s 视觉+推理+长文
         "MiniCPM-V-4.7-35B-A3B",      # ok=917   视觉主力（慢 38.7s）
         "glm-4.6v-flash",             # 视觉+推理（抖）
-        "google/diffusiongemma-26b-a4b-it",
         "step-5",
-        "meta/llama-3.2-90b-vision-instruct",
         "glm-5v-turbo",
         "hy-vision-2.0-instruct",
         "z-ai/glm-5.3-flash",
@@ -868,7 +1065,6 @@ def _local_model_ready(m):
 MANUAL_MULTIMODAL = {
     "MiniCPM5-2B",                       # 面壁 MiniCPM 5 2B 官方支持视觉，models.json 错标 False
     "meta/llama-3.2-11b-vision-instruct",   # 已 True，此处冗余保险
-    "meta/llama-3.2-90b-vision-instruct",   # 同上
 }
 
 # 多模态关键词：命中任一即判为"用户想让我看图/看视频"
@@ -1473,9 +1669,7 @@ PROMO_BOOST_FACTOR = 1.3
 PROMO_BOOST = {
     # 限免/全免费档，功能相对强大，应浮到调用前列
     "agnes-3.0-flash": "Agnes 官方全免费档（12-10 萧康确认全免费，原 10-18 cffi 六连死拉黑 → 12-10 解禁，纳入限免优先）",
-    "hy4-flash": "腾讯 TokenHub Hy4-flash（WorkBuddy 免积分档，本机端唯一免积分模型，12-10 萧康确认）",
     "Hy4-flash": "AMD Radeon 云 Hy4-flash（大写H，与腾讯 hy4-flash 不同厂商不同 id）",
-    "hy4": "腾讯 TokenHub Hy4 正式版（限免至11-15档，基础版）",
     "ernie-5.5-flash-preview": "百度 ERNIE 5.5 flash preview 限免档",
 }
 
@@ -1487,6 +1681,7 @@ PROMO_EXPIRY = {
 
 # 到期摘除的日志去重（避免每轮 candidates() 都刷屏）
 _PROMO_EXPIRY_LOGGED = {}
+_PAID_GATE_LOGGED = {}   # 付费模型拦截日志去重（每模型只打一次）
 
 # 🔴 2026-12-10 闸二：防扣费主动日额度计数——两套独立维度（萧康 12-10 拍板「按 host 来源分两类，各自独立计数」）
 #   背景：免费额度耗尽后上游可能「静默转积分继续响应」（合法 200，被动熔断无感）。
@@ -1508,7 +1703,6 @@ OFFICIAL_FREE_QUOTA = {
     "glm-5.3": 150,
     # TokenHub hy4 正式版 tokenhub.tencentmaas.com（厂商限免至11-15档，超量弹「确认转积分」）
     #   ⚠️ hy4-flash 不在此表——它是 WorkBuddy 免积分通道（本机端唯一免积分模型），归下方 WORKBUDDY_FREE_QUOTA
-    "hy4": 150,
     # AMD developer.amd.com.cn（Radeon 云官方限免，Hy4-flash 大写H 是 AMD 端，非 WorkBuddy 免积分）
     "Hy4-flash": 150,
     # Agnes 官方免费档 apihub.agnes-ai.cn（全免费，额度宽松，保留 150 保守值）
@@ -1516,6 +1710,27 @@ OFFICIAL_FREE_QUOTA = {
     "agnes-2.5-flash": 150,
     # 百度千帆 qianfan.baidubce.com 独立限免档
     "ernie-5.5-flash-preview": 150,
+    # 🔴 2026-12-23 19:28 美团 LongCat 双条登记（官方一手源 longcat.chat/platform/product?lang=zh）
+    #   2.6-Flash-Preview：老用户每日 500 万 token 免费、北京时间 00:00 重置不结转。
+    #   🔴 2026-12-24 10:05 萧康控制台截图实证：当日已用 37%（185.8 万 token），
+    #     剩余 3,142,434 / 5,000,000；而旧 120 次闸门在 09:31 就把模型摘除了
+    #     （120 次仅耗 185.8 万 → 均值 15.5k token/次，闸门过保守白扔 63% 免费额度）。
+    #     另有 798.83 万赠送 token（到期 2027-01-16）兜底，资源包用尽前不转按量。
+    #     → 放宽到 250 次/日（≈387 万 token，留 22% 缓冲）；阶梯降权仍会均匀分散。
+    #   2.5：额度是「实名一次性 1000 万」，官方明示「资源包用尽后切换为按量计费」（¥2/M 入、¥8/M 出）
+    #     → 只做底牌，闸门 40 次/日，即便误算也把按量暴露压在极低位。
+    "LongCat-2.6-Flash-Preview": 250,
+    "LongCat-2.5": 40,
+    # 🔴 2026-12-24 10:00 魔搭魔粒每日自动领取已接入（ModelScopeMoliDaily 每天 08:00，
+    #   实测到账 daily_active 200 + aliyun_bindlogin 50 = 250 魔粒，24h 过期）。
+    #   账单实证：SPEND_CONFIRM api_inference model_tier=ultra 250 魔粒 / count=125
+    #   → ultra 档 2 魔粒/次，250 魔粒 ≈125 次/日；4 条共享同一账户魔粒池。
+    #   每条保守给 25 次（合计 100 次 ≈200 魔粒，留 50 魔粒缓冲），
+    #   配合 _promo_quota_factor 阶梯降权让额度全天均匀消耗，不再开局 10 分钟打穿触发整厂 1800s 熔断。
+    "deepseek-ai/DeepSeek-V4.1-Flash-1017": 25,
+    "Qwen/Qwen3.8-27B": 25,
+    "Qwen/Qwen3.8-Flash-Next": 25,
+    "XingChen-AGI/Xing4.1-Preview": 25,
 }
 
 # ② WorkBuddy 免积分（平台侧）：本机端唯一免积分模型 = hy4-flash（萧康 12-10 实测确认）
@@ -1523,7 +1738,6 @@ OFFICIAL_FREE_QUOTA = {
 #      step-5/kimi-k3.1-pro/minimax-m4)归入此类，本机端并不显示免积分 → 已全部移除。
 #   额度保守给 150；达到上限前主动切走，避免 WorkBuddy 免积分超量后扣积分。
 WORKBUDDY_FREE_QUOTA = {
-    "hy4-flash": 150,
 }
 
 # 模型id → 计费类别（official_free / workbuddy_free / None 不限次）
@@ -1563,6 +1777,61 @@ def _daily_quota_limit(mid, models_cache=None):
 _PROMO_DAILY = {}
 _PROMO_DAILY_LOCK = threading.Lock()
 _PROMO_DAILY_SOFT_FACTOR = 0.8   # 达到上限的 80% 开始告警日志，100% 摘除
+# 🔴 2026-12-24 09:50 计数持久化（当日已用次数跨重启不归零）：
+#   旧版 _PROMO_DAILY 纯内存 → 每次 router 重启计数清零 → 已用尽的限免模型「复活」
+#   重新进候选池 → 再去撞官方已耗尽额度：轻则白耗请求，重则撞「转积分计费」真扣钱。
+#   12-24 实锤：LongCat-2.6 09:31 已 120/120 摘除，09:42/09:47 两次热重启后计数归零，
+#   额度被重复消耗（这也是它「一早上就打光」的真实成因之一）。
+_PROMO_DAILY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".promo_daily.json")
+# 🔴 2026-12-24 09:53 实锤：离线诊断 `python -c "import failover_router as R; R.candidates(...)"`
+#   不会调用 main() → _PROMO_DAILY 为空 → _promo_daily_check 新建 count=0 后
+#   _promo_daily_save_locked() 用空内存字典把生产 .promo_daily.json 的 12 条真实计数全抹成 0
+#   （LongCat 120/40 复活）。治法：只有 main() 载入当日计数后才允许写盘；离线 import 只读不写。
+_PROMO_DAILY_PERSIST = False
+
+
+def _promo_daily_save_locked():
+    """持锁调用：当日计数原子写盘（tmp + os.replace）。非服务实例禁止写生产文件。"""
+    if not _PROMO_DAILY_PERSIST:
+        return
+    try:
+        payload = {"date": _dt.date.today().isoformat(),
+                   "counts": {"%s|%s" % k: v for k, v in _PROMO_DAILY.items()}}
+        tmp = _PROMO_DAILY_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+        os.replace(tmp, _PROMO_DAILY_FILE)
+    except Exception as _e_ps:
+        log("⚠️ 限免额度计数落盘失败（不影响本次调度）: %s" % _e_ps)
+
+
+def _promo_daily_load():
+    """启动时恢复当日计数。跨天或文件缺失 → 按全新一天处理（不加载）。
+    宁可少恢复，也不把昨天的计数带到今天（那会把模型全天锁死）。"""
+    global _PROMO_DAILY
+    try:
+        if not os.path.exists(_PROMO_DAILY_FILE):
+            return
+        with open(_PROMO_DAILY_FILE, encoding="utf-8") as f:
+            payload = json.load(f)
+        if payload.get("date") != _dt.date.today().isoformat():
+            return
+        loaded = {}
+        for k, v in (payload.get("counts") or {}).items():
+            if "|" not in k or not isinstance(v, dict):
+                continue
+            _cls, _mid = k.split("|", 1)
+            if isinstance(v.get("count"), int):
+                loaded[(_cls, _mid)] = v
+        if loaded:
+            with _PROMO_DAILY_LOCK:
+                _PROMO_DAILY.update(loaded)
+            _full = [m for (_c, m), v in loaded.items()
+                     if _daily_quota_limit(m) > 0 and v.get("count", 0) >= _daily_quota_limit(m)]
+            log("🔁 限免额度计数已恢复 %d 条（当日累计不因重启归零；已满 %d 条）"
+                % (len(loaded), len(_full)))
+    except Exception as _e_pl:
+        log("⚠️ 限免额度计数加载失败（按全新一天处理）: %s" % _e_pl)
 
 
 def _promo_daily_check(mid, models_cache=None):
@@ -1581,15 +1850,18 @@ def _promo_daily_check(mid, models_cache=None):
         st = _PROMO_DAILY.get(key)
         if not st or st.get("date") != today:
             st = _PROMO_DAILY[key] = {"date": today, "count": 0, "logged": False}
+            _promo_daily_save_locked()          # 跨天新建即落盘，防重启重复告警
         count = st["count"]
         if count >= limit:
             if not st.get("logged"):
                 st["logged"] = True
+                _promo_daily_save_locked()      # 摘除状态落盘，重启后仍摘除
                 log("💳 摘除 %s：今日%s额度已用尽（%d/%d 次），"
                     "切其他免费模型避免转积分计费；次日 0 点自动回池" % (mid, label, count, limit))
             return True
         if count >= int(limit * _PROMO_DAILY_SOFT_FACTOR) and not st.get("soft_logged"):
             st["soft_logged"] = True
+            _promo_daily_save_locked()
             log("⚠️ %s 今日%s额度接近上限（%d/%d 次），将提前切走防计费" % (mid, label, count, limit))
         return False
 
@@ -1609,6 +1881,42 @@ def _promo_daily_incr(mid, models_cache=None):
         if not st or st.get("date") != today:
             st = _PROMO_DAILY[key] = {"date": today, "count": 0}
         st["count"] = st.get("count", 0) + 1
+        _promo_daily_save_locked()              # 每次计数落盘：重启不归零（防重复消耗/误计费）
+
+
+# 🔴 2026-12-23 19:25 额度轮换降权（萧康拍板「合理安排各模型轮换，保证任务顺畅」）
+#   事故根因（12-23 17:00-17:19 七连全灭）：排序只按 health_weight（成功率/新鲜度/速度），
+#   完全不看「今天这个模型还剩多少额度」→ 成功率最高的 T0 主力（sensenova-6.8-flash-lite）
+#   永远排第一、一路吃到底，150 次/日额度在 17:00 前就打光；摘除后无人接棒，
+#   加上 5 家厂商账户级硬失败 → 候选池从 20+ 塌到 4 → 全灭入队。
+#   正解：已登记每日额度的模型按「已用比例」阶梯降权，让额度分散到全天均匀消耗，
+#   快用完的自动让位给额度充足的接棒，而不是单点打光。
+#   ⚠️ 只降权不摘除（摘除仍由 _promo_daily_check 在 100% 时执行），幅度小于 health_weight
+#     差异量级，好模型即使降权也不会沉到坏模型之后。
+_PROMO_ROTATE_TIERS = ((0.50, 1.00), (0.70, 0.85), (0.90, 0.50), (1.01, 0.20))
+
+
+def _promo_quota_factor(mid, models_cache=None):
+    """已登记每日额度模型的「剩余额度」降权系数 [0.2,1]：消耗越接近上限越沉底。
+    未登记额度（cls=None）返回 1.0，交给 _soft_quota_factor 那套厂商软护栏。
+    用于 candidates 排序键（与 health_weight、_soft_quota_factor 相乘）。"""
+    cls = _model_billing_class(mid)
+    if not cls:
+        return 1.0
+    limit = _daily_quota_limit(mid, models_cache)
+    if limit <= 0:
+        return 1.0
+    today = _dt.date.today().isoformat()
+    with _PROMO_DAILY_LOCK:
+        st = _PROMO_DAILY.get((cls, mid))
+        if not st or st.get("date") != today:
+            return 1.0
+        used = st.get("count", 0)
+    ratio = used / float(limit)
+    for edge, factor in _PROMO_ROTATE_TIERS:
+        if ratio < edge:
+            return factor
+    return 0.20
 
 
 # 🔴 2026-12-16 厂商级当日请求软护栏计数（未登记额度模型的通用保护）
@@ -1737,7 +2045,7 @@ def _note_vendor_failure(mid, kind, models_cache):
       新逻辑：1 次 quota 即熔断整厂商 1800s（与单模型 quota 3600s 错开，
       厂商级先到期探路；auth 仍走独立的 _note_vendor_auth_failure）。
     """
-    if kind not in ("net", "hijack", "server", "rate", "quota"):
+    if kind not in ("net", "hijack", "server", "rate", "quota", "quota_account"):
         return
     host = _model_host(mid, models_cache)
     if host in ("unknown", ""):
@@ -1748,27 +2056,47 @@ def _note_vendor_failure(mid, kind, models_cache):
     while evs and (now - evs[0]["t"]) > _VENDOR_WINDOW_S:
         evs.pop(0)
     evs.append({"t": now, "model": mid, "kind": kind})
-    recent = [e for e in evs if (now - e["t"]) <= _VENDOR_WINDOW_S]
-    # 🔴 2026-10-10 17:20 分类阈值：rate 阈值 2（厂商限流通常 1-2 条即打满）
-    #   net/hijack/server 保留 4；rate 降到 2，触发冷却 90s 而不是 60s
-    # 🔴 2026-10-16 19:30 quota 阈值 1、冷却 1800s（日限额当天不恢复，探一次就够）
+    # 🔴 通道一④：半开探路失败 → 直接续冷（不再等阈值），上限 300s
+    ho = _VENDOR_HALFOPEN.get(host)
+    if ho and ho.get("probe") == mid and not _vendor_breaker_on(host):
+        prof = _rate_profile(host)
+        _cd = min(max(int(prof["cooldown"] * 2), 60), 300)
+        _VENDOR_COOLDOWN[host] = now + _cd
+        ho["until"] = now + _cd + prof["half_open"]
+        ho["probe"] = None
+        log("🔒 厂商限流半开探路失败：%s 续冷 %ds（探路 %s）" % (host, _cd, mid))
+        _save_health()
+        return
+    prof = _rate_profile(host)
+    recent = [e for e in evs if (now - e["t"]) <= (prof["window"] if kind == "rate" else _VENDOR_WINDOW_S)]
+    # 🔴 2026-12-24 通道一③：限流按厂商档案分级，且只统计 rate 事件
+    #   （旧版把 net/quota 混进 rate 阈值，导致一次欠费后连正常限流也被误聚合）
     if kind == "rate":
-        threshold = 2
-        # 🔴 2026-10-16 10:47 90s → 60s：并行打爆型限流恢复快，整厂商冷却不必 90s；
-        #   60s 既能避免连撞同一台限流的云，又让厂商更快回池复用（配合单模型 rate 30s）。
-        cooldown_s = max(_VENDOR_BREAKER_S, 60)
-    elif kind == "quota":
+        threshold = prof["threshold"]
+        cooldown_s = prof["cooldown"]
+        count = len([e for e in recent if e["kind"] == "rate"])
+    elif kind in ("quota", "quota_account"):
         threshold = 1
         cooldown_s = 1800
+        count = len(recent)
     else:
         threshold = _VENDOR_THRESHOLD
         cooldown_s = _VENDOR_BREAKER_S
-    if len(recent) >= threshold and not _vendor_breaker_on(host):
+        count = len(recent)
+    if count >= threshold and not _vendor_breaker_on(host):
         _VENDOR_COOLDOWN[host] = now + cooldown_s
-        log("🛑 厂商熔断：%s 在 %ds 窗口内累计 %d 次失败（阈值 %d），"
-            "全厂商冷却 %ds（本次触发 %s/%s）"
-            % (host, _VENDOR_WINDOW_S, len(recent), threshold,
-               cooldown_s, mid, kind))
+        if kind == "rate":
+            _VENDOR_HALFOPEN[host] = {
+                "until": now + cooldown_s + prof["half_open"], "probe": None}
+            log("🛑 厂商限流熔断：%s 在 %ds 窗口内累计 %d 次 rate（阈值 %d），"
+                "冷却 %ds + 半开探路 %ds（本次触发 %s）"
+                % (host, prof["window"], count, threshold, cooldown_s,
+                   prof["half_open"], mid))
+        else:
+            log("🛑 厂商熔断：%s 在 %ds 窗口内累计 %d 次失败（阈值 %d），"
+                "全厂商冷却 %ds（本次触发 %s/%s）"
+                % (host, _VENDOR_WINDOW_S, count, threshold,
+                   cooldown_s, mid, kind))
         _save_health()
 
 
@@ -1792,20 +2120,46 @@ def _pool_exhausted_by_quota():
     cooling = 0
     locked = 0
     kinds = {}
+    # 🔴 2026-12-22 15:22 根治：最短恢复时间（含厂商熔断）。
+    #   旧判据只数 _health 单模型 quota/dead，漏掉 _VENDOR_COOLDOWN 厂商熔断——
+    #   12-22 15:15 那次全灭主力是「厂商熔断连锁」（硅基/火山/tokenhub/AMD 全家
+    #   锁 1400s + sensenova empty 74s，几分钟就恢复），却被误判成「当日末额度
+    #   耗尽」→ 跳过等待直接入队 → 任务卡死。而 15:22 sensenova 又成功交付，
+    #   实锤是「短暂全灭」而非「额度型」。修法：把厂商熔断计时也纳入，用最短
+    #   恢复时间判定「是否有模型在等待窗口内能回来」。
+    min_left = 1 << 30
     for _mid, _h in _health.items():
         if not isinstance(_h, dict):
             continue
-        if (_h.get("until") or 0) > now:
+        _until = _h.get("until") or 0
+        if _until > now:
             cooling += 1
+            min_left = min(min_left, _until - now)
             _k = _h.get("kind") or "?"
             kinds[_k] = kinds.get(_k, 0) + 1
-            if _k in ("quota", "dead", "auth"):
+            if _k in ("quota", "quota_account", "quota_model", "dead", "auth"):
                 locked += 1
-    diag = "冷却 %d（额度锁定 %d，分布 %s）" % (
-        cooling, locked, ",".join("%s×%d" % (k, n) for k, n in
-                                  sorted(kinds.items(), key=lambda x: -x[1])))
-    # 至少 8 个在冷却、且 ≥80% 是当日末不可恢复类型 → 额度耗尽型全灭
-    if cooling >= 8 and locked / float(cooling) >= 0.8:
+    # 厂商熔断（普通 + auth）——之前完全漏算，是误判元凶
+    for _host, _until in _VENDOR_COOLDOWN.items():
+        if (_until or 0) > now:
+            cooling += 1
+            min_left = min(min_left, _until - now)
+    for _host, _until in _VENDOR_AUTH_COOLDOWN.items():
+        if (_until or 0) > now:
+            cooling += 1
+            min_left = min(min_left, _until - now)
+    diag = "冷却 %d（额度锁定 %d，最短恢复 %ds，分布 %s）" % (
+        cooling, locked, (0 if min_left == 1 << 30 else int(min_left)),
+        ",".join("%s×%d" % (k, n) for k, n in
+                  sorted(kinds.items(), key=lambda x: -x[1])))
+    # 🔴 新判据（2026-12-22 语义升级：quota占比 → 最短可恢复时间）：
+    #   旧判据「quota/dead≥80% → 额度耗尽」是 15:15 误判元凶——那次 84% 是
+    #   quota/dead 没错，但 sensenova 只是 empty 74s（5 分钟内必回），
+    #   厂商熔断 1400s 也在 24 分钟内恢复，15:22 sensenova 果然成功交付。
+    #   真正该问的不是「多少模型锁当日末」，而是「5 分钟内有没有任何一个
+    #   模型/厂商能回来」——有 → 走等待激活（值得等），全锁长时间 → 才放弃。
+    #   宁可多等 90s 也不错杀一次可恢复的全灭（等待末干净入队，代价可控）。
+    if cooling >= 8 and min_left > 300:
         return True, diag
     return False, diag
 
@@ -1844,6 +2198,74 @@ def _note_vendor_auth_failure(mid, models_cache):
             % (host, _VENDOR_AUTH_WINDOW_S, len(recent), _VENDOR_AUTH_THRESHOLD,
                _VENDOR_AUTH_BREAKER_S, mid))
         _save_health()
+
+
+# 🔴 2026-12-21 全灭自动唤醒信号（方案A·萧康拍板）
+#   maintenance 线程每 30s 探候选池；「由空翻非空」瞬间置位 _AWAKE_SIGNAL[0]。
+#   dispatch 全灭兜底入队前若见该信号 → 睡一小段再重探一次，有货就取消入队、
+#   回主循环重新调度（任务被自动激活，不再卡死到手动重发）。
+#   形态用列表[flag, ts] 以便跨函数读写；flag 即「有待消费的唤醒」，ts 供诊断。
+_AWAKE_SIGNAL = [False, 0.0]
+
+# 🔴 2026-12-22 方案C（萧康拍板·A+B 双管）：全灭自动激活任务
+#   病灶：全灭兜底立即软着陆入队 → 任务"停在那"，队列里的 payload 无人重放，
+#         且原客户端已断开、结果无法回传 —— 唯一能真正"自动激活"的路径是
+#         在 dispatch 全灭兜底处**等待 + 周期探活 + 就地重发**（结果回原客户端）。
+#   A（实时探活）：maintenance 线程每 30s 打 1 个轻量真实请求(max_tokens=1)，
+#         确认候选池里"真有模型能响应"（纯内存 candidates() 非空会被 quota/dead
+#         锁死误判为"有货"）→ 从"全灭"翻"有响应"写唤醒信号。
+#   B（每日解锁）：跨天 0 点后强制清 quota/dead/auth 当日末锁 + 厂商熔断，
+#         额度重置后模型立刻回池（health_ok 只判 until<=now，够不到主动清厂商表）。
+#   全灭兜底：非额度型全灭 → 等 ROUTER_AWAKE_WAIT_S 秒窗口，每 ROUTER_AWAKE_PROBE_S
+#         秒探一次，命中就就地重发；额度型全灭（当日末不可恢复）→ 跳过等待立即软着陆，
+#         不拖死客户端（沿用 12-19 熔断判据）。
+ROUTER_AWAKE_WAIT_S = int(os.environ.get("ROUTER_AWAKE_WAIT_S", "90"))
+ROUTER_AWAKE_PROBE_S = int(os.environ.get("ROUTER_AWAKE_PROBE_S", "15"))
+# 🔴 2026-12-23 11:32 事故根治：唤醒信号新鲜度上限 + 单轮重发候选上限
+#   旧版 _AWAKE_SIGNAL 置位后直到有人消费才清，跨全灭周期残留（实锤 755s 前的
+#   信号被 11:32 全灭当成"刚唤醒"消费，抢在厂商冷却清零瞬间撞上不稳模型）；
+#   且 _wake_attempted 在首次重发前置 True，导致第一次重发无论成败都立即退出
+#   等待窗口入队（注释写"失败继续探"，实现却一次就收手）。
+ROUTER_AWAKE_SIGNAL_MAX_AGE_S = int(os.environ.get("ROUTER_AWAKE_SIGNAL_MAX_AGE_S", "45"))
+ROUTER_AWAKE_PROBE_MAX_CANDS = int(os.environ.get("ROUTER_AWAKE_PROBE_MAX_CANDS", "3"))
+_AWAKE_PROBE_LAST = [0.0]          # 上次探活时刻（节流）
+_AWAKE_REAL_OK = [False]            # 上次真实探活是否成功
+_AWAKE_EPISODE_TS = [0.0]           # 最近一次全灭发生时刻（探活只在全灭后 5min 内打真实请求）
+_AWAKE_EPISODE_WINDOW = 300         # 全灭后真实探活持续窗口（秒）；平时纯内存零开销
+_DAILY_UNLOCK_DATE = [""]          # 上次执行每日解锁的日期（YYYY-MM-DD）
+# 🔴 2026-12-23 11:38 根治：解锁日期必须跨进程持久化，否则每次路由重启
+#   （watchdog 热更/崩溃恢复）都会把内存日期清零 → 中午重启也误触发"跨天解锁"，
+#   把当日已耗尽的 quota/dead/auth 锁全清 → 模型池假复苏 → 全池连击雪崩。
+_DAILY_UNLOCK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  ".daily_unlock_date")
+
+# 🔴 2026-12-22 全灭诊断面板（方案A·萧康拍板）：
+#   最近一次 candidates() 调用里，7 道闸各挡了多少个模型 + 总入池/总产出。
+#   /health 输出 exhaust_diag 字段，让人一眼看到「全灭」到底是哪道闸挡的
+#   （额度？厂商连击？能力过滤？），不用翻日志反推。每次 candidates() 调用刷新。
+_LAST_EXHAUST_DIAG = {
+    "total_in_pool": 0,        # 进 candidates() 的模型总数（73）
+    "passed": 0,               # 过完 7 道闸进候选池的
+    "blocked_by": {            # 每道闸被挡的数量（首次命中的那道计数）
+        "1_promo_expired": 0,
+        "2_daily_quota": 0,
+        "3_blacklist": 0,
+        "4_vendor_breaker": 0,
+        "5_vendor_auth": 0,
+        "6_single_circuit": 0,
+        "7_capability_filter": 0,
+    },
+    "blocked_models": {        # 每道闸被挡的模型 id 列表（仅前 20，防爆）
+        "1_promo_expired": [],
+        "2_daily_quota": [],
+        "3_blacklist": [],
+        "4_vendor_breaker": [],
+        "5_vendor_auth": [],
+        "6_single_circuit": [],
+        "7_capability_filter": [],
+    },
+    "ts": 0.0,
+}
 
 
 def _vendor_auth_breaker_on(host):
@@ -2068,6 +2490,29 @@ def ghost_entries():
     return [(mid, src) for mid, src in refs.items() if mid not in models]
 
 
+def _quota_kind(t):
+    """额度类故障细分：quota_account（账户级欠费） vs quota_model（单模型额度用尽）。
+
+    🔴 2026-12-24 09:45 新增（12-24 全灭事故的放大器之一）：
+      旧逻辑把一切 quota 当「账户级 = host 级」→ 1 次即全厂商冷却 1800s。
+      但 12-24 实测 5 家厂商里只有 2 家真是账户欠费，另 2 家是**单模型**限额：
+        · 魔搭  {"message":"insufficient balance"}                        → 账户级 ✅
+        · 硅基  {"code":30001,"message":"...account balance is insufficient"} → 账户级 ✅
+        · 火山  {"code":"SetLimitExceeded","message":"Your account [...] reached
+                 the set usage limit for the [deepseek...]"}            → 模型级 ❌
+        · TokenHub {"code":"401008","message":"The free trial quota for the
+                 service has been exhausted"}                           → 模型级 ❌
+      误把模型级当账户级 → ark/TokenHub 全厂 1800s 冷却，白砍 40+ 条健康候选。
+      账户级关键词只认「钱不够/欠费」语义；其余额度类一律模型级（只锁该模型）。
+    """
+    if re.search(
+        r"insufficient.{0,20}(balance|fund|credit|money)|balance.{0,20}insufficient"
+        r"|account balance|arrears|overdue|payment required|余额不足|欠费|魔粒不足"
+        r"|账户.{0,6}(欠费|余额|不足)|recharge", t):
+        return "quota_account"
+    return "quota_model"
+
+
 def classify(status, body_text):
     """故障分类 -> None(成功) / 类别字符串"""
     t = (body_text or "").lower()
@@ -2096,7 +2541,7 @@ def classify(status, body_text):
                 if "1305" in t2 or "rate" in t2 or "limit" in t2 or "concurrent" in t2:
                     return "rate"
                 if "insufficient" in t2 or "quota" in t2 or "overdue" in t2 or "balance" in t2:
-                    return "quota"
+                    return _quota_kind(t2)
                 if "invalid_model" in t2 or "model" in t2 and "exist" in t2:
                     return "auth"
                 return "server"
@@ -2116,7 +2561,7 @@ def classify(status, body_text):
             r"|postpaid|按.{0,2}(积分|用量).{0,4}(计费|扣费)|将.{0,4}计费|转为付费"
             r"|(免费|free).{0,8}(额度|quota).{0,8}(用尽|耗尽|exhaust|exceeded)|需.{0,4}确认.{0,6}扣费",
             _scan_t):
-            return "quota"
+            return "quota_model"
         return None
     # 🔴 2026-12-14 死模型识别（12-14 11:12-11:21「9 候选全失败」事故根因）：
     #   410 Gone = 厂商已下线该模型（NVIDIA EOL，body 带 end of life 字样）；
@@ -2153,18 +2598,44 @@ def classify(status, body_text):
         #   否则 90s 后又重试 nvidia 全家桶、浪费梯队并把无效 429 反复空撞；
         #   正确做法：长冷却后直接绕开，等次日额度自然重置。
         #   普通 rpm/tpm 瞬时限流（"rate limit reached"/"too many requests"/"429006"）仍归 rate，不误伤。
-        if re.search(r"oneclick|per period|daily usage|usage limit|daily limit|maximum \$|free tier|account.{0,8}limit|exceeded your (daily|quota)|daily quota", t):
-            return "quota"
+        # 🔴 2026-12-23 11:31 魔搭事故：429 + {"message":"insufficient balance"}
+        #   是账户魔粒/余额耗尽（当日不会恢复），旧版漏判 → 落 rate 触发厂商
+        #   60s 熔断，4 个魔搭模型反复复燃空撞并拖垮全池；归 quota 长冷却，
+        #   厂商级 1800s 先到期探路、不再反复连击。
+        # 🔴 2026-12-24 09:45 补 free trial quota / 401008：TokenHub step-5 实测 429 +
+        #   {"code":"401008","message":"The free trial quota for the service has been exhausted"}
+        #   旧正则无匹配 → 落 rate(60s) → 反复空撞同一条死额度。
+        if re.search(r"oneclick|per period|daily usage|usage limit|daily limit|maximum \$|free tier|free.{0,8}trial.{0,8}quota|trial.{0,12}(exhaust|used up|over)|service.{0,12}(quota|exhaust)|401008|account.{0,8}limit|exceeded your (daily|quota)|daily quota|insufficient.{0,16}(balance|quota|credit|fund)|balance.{0,16}insufficient|余额不足|魔粒不足", t):
+            return _quota_kind(t)
+        # 🔴 2026-12-24 通道一①：纯限流记录上游精确重置时刻/Retry-After，
+        #   供 mark_fail 精确冷却（避免固定 30s 后撞墙，也不必长冷却浪费可用时间）。
+        with _RATE_RESET_LOCK:
+            _rr = _parse_rate_reset(body_text)
+            if _rr:
+                _RATE_RESET_UNTIL["_last"] = _rr
+                _RATE_RESET_UNTIL["_ts"] = time.time()
         return "rate"
     if status in (401, 402):
         if status == 402 or "insufficient" in t or "quota" in t or "balance" in t:
-            return "quota"
+            # 🔴 2026-12-24 09:45 402 Payment Required 语义本身就是「要钱」= 账户级；
+            #   只有 body 明说是「单模型/服务额度用尽」才降级 quota_model。
+            #   无 body 时按 402 语义判账户级（旧版 _quota_kind("") 会落模型级，误放整厂）。
+            if re.search(r"set.{0,2}limit|usage limit for the \[|trial.{0,12}(quota|exhaust)"
+                         r"|service.{0,12}(quota|exhaust)|401008", t):
+                return "quota_model"
+            return _quota_kind(t) if t.strip() else "quota_account"
         return "auth"
     if status == 403:
-        return "quota" if ("quota" in t or "insufficient" in t) else "auth"
+        return _quota_kind(t) if ("quota" in t or "insufficient" in t) else "auth"
     if status == 400:
         if re.search(r"token|context|length|too long|超过|max", t):
             return "context"
+        # 🔴 2026-12-24 09:45 400 也可能承载额度耗尽（TokenHub 实测 401008 走 400），
+        #   旧逻辑一律 badreq → 不熔断 → 每次请求都白撞同一条死额度。
+        #   ⚠️ 顺序必须在 context 之后：先排除"上下文超限/token 太长"这类参数错，
+        #   否则 body 里同时出现 token+quota 会被误锁到当日末。
+        if re.search(r"quota|exhaust|insufficient|trial.{0,12}(over|used)|401008", t):
+            return _quota_kind(t)
         # 模型级 tool-call 限制：不是请求问题，换模型可能支持
         if re.search(r"single.*tool|tool.call.*once|parallel.*tool|only.*support.*tool", t):
             return "tool_limit"
@@ -2181,16 +2652,22 @@ def classify(status, body_text):
         if re.search(r"overload|too many|rate.limit|throttl|concurrent|429|limit exceeded|quota exceeded", t, re.I):
             # quota/余额耗尽走 quota 冷却（更长），其他限流走 rate
             if re.search(r"insufficient|overdue|balance", t):
-                return "quota"
+                return _quota_kind(t)
             return "rate"
         # 5xx 里出现额度耗尽关键词
         if re.search(r"quota|insufficient|balance|overdue", t):
-            return "quota"
+            return _quota_kind(t)
         return "server"
     return "server"
 
 
 REASONING_SHORT_BREAKER_S = int(os.environ.get("ROUTER_REASONING_BREAKER", "30"))  # 推理模型 net/stream_idle 冷却 30s
+
+# 🔴 2026-12-24 09:45 dead(404/410) 误杀护栏窗口：该模型在此秒数内有过成功记录，
+#   则 404/410 判为「请求侧写错」（payload.model 与目标厂商不匹配等），不判死。
+#   12-24 事故实证：agnes-3.0-flash 09:02 还 200，09:05 因重发漏换 model 字段被判
+#   dead 锁到当日末，同批 12 个健康模型连坐 → 池子骤减 → 连续 5 次全灭入队。
+DEAD_GUARD_RECENT_OK_S = int(os.environ.get("ROUTER_DEAD_GUARD_S", "600"))
 
 
 def cooldown_seconds(kind, fails):
@@ -2209,7 +2686,7 @@ def cooldown_seconds(kind, fails):
     #   背景：官方限免模型当日额度用尽后会「转积分计费」，当天不再恢复，
     #   固定 3600s 冷却会到次日 0 点后自动复活、继续撞（若静默扣费则已经发生收费）。
     #   直接锁到当日末：撞一次 quota 即当日彻底摘除，次日 0 点额度重置才回池。
-    if kind == "quota":
+    if kind in ("quota", "quota_account", "quota_model"):
         now = datetime.now()
         end_of_day = datetime(now.year, now.month, now.day, 23, 59, 59)
         return max(COOLDOWN.get("quota", 3600), int((end_of_day - now).total_seconds()))
@@ -2223,11 +2700,55 @@ def cooldown_seconds(kind, fails):
 
 
 def health_ok(mid):
+    # 🔴 通道二①：目录下架墓碑（404/410 确认）跨天不复活，避免每天 0 点
+    #   重新撞一遍已下线模型；只有上游 /v1/models 重新出现该 id 或实测成功才销碑。
+    if mid in _dead_catalog:
+        return False
     h = _health.get(mid)
-    return not h or h.get("until", 0) <= time.time()
+    if not h:
+        return True
+    until = h.get("until", 0)
+    if until <= time.time():
+        return True
+    # 🔴 2026-12-21 跨天自愈：quota/dead 类「锁到当日末」的熔断记录，
+    #   冷却时刻是"昨天 23:59:58"——跨天后其实早已失效（额度已重置/模型已下线
+    #   但当天不再重试），却因 until 是绝对时间戳、只比 now 小就判过期，
+    #   在内存里残留成「仍冷却 N 小时」把可用模型误杀。
+    #   治法：until 落在"今天 0 点之前"（跨天）即视为过期可复活。
+    #   不影响当天内的正常冷却（12:00 的 until 仍在今天，照常跳过）。
+    from datetime import datetime as _dt
+    _eod = _dt.now()
+    _midnight = _dt(_eod.year, _eod.month, _eod.day)
+    if until < _midnight.timestamp():
+        log("♻️ %s 跨天过期熔断自愈（until=%s 属昨日，kind=%s）→ 复活"
+            % (mid, datetime.fromtimestamp(until).strftime("%H:%M:%S"),
+               h.get("kind", "?")))
+        # 顺带清理内存残留，避免下次再判
+        h["until"] = 0
+        h["kind"] = ""
+        return True
+    return False
 
 
 def mark_fail(mid, kind, elapsed=None):
+    # 🔴 2026-12-24 09:45 dead 误杀护栏（12-24「12 模型连坐」事故的第二道防线）：
+    #   dead 的设计前提是「任何时候重试都必然失败」，但 404 也完全可能来自**请求侧**
+    #   ——payload.model 与目标厂商不匹配时，上游回 model_not_found(404)，模型本身健康。
+    #   判据：该模型近 DEAD_GUARD_RECENT_OK_S 秒内有过成功记录 → 404/410 只可能是
+    #   请求侧写错，降级为 server 短冷却（60s 起），绝不锁到当日末。
+    #   实测依据：agnes 同一 URL，model 正确 200/0.7s、model 写错 404/0.24s。
+    if kind == "dead":
+        _g_ok = (_MODEL_METRICS.get(mid) or {}).get("last_ok") or 0
+        _g_age = (time.time() - _g_ok) if _g_ok else -1
+        if _g_ok and 0 <= _g_age < DEAD_GUARD_RECENT_OK_S:
+            log("🛡 dead 误杀护栏：%s 在 %.0fs 前还成功过 → 404/410 判为请求侧问题，"
+                "降级 server 短冷却（不锁当日末）" % (mid, _g_age))
+            kind = "server"
+        else:
+            # 🔴 通道二①：真·404/410 确认下架 → 持久墓碑，跨天不再复活空撞
+            _dead_catalog_tombstone(mid, _model_host(mid, load_models()))
+            log("🪦 目录墓碑：%s 判定 404/410 下架，写入 %s（跨天不复活，"
+                "待 /v1/models 重现或实测成功销碑）" % (mid, os.path.basename(DEAD_CATALOG_FILE)))
     with _state_lock:
         h = _health.setdefault(mid, {"until": 0, "fails": 0, "last_err": "", "kind": ""})
         h["fails"] += 1
@@ -2274,6 +2795,16 @@ def mark_fail(mid, kind, elapsed=None):
                     % (mid, datetime.fromtimestamp(_reset_ts).strftime("%H:%M:%S"), _cd))
             else:
                 log("⏳ %s 命中 6004 频率限制：未解析到重置时刻，兜底冷却 %ds" % (mid, _cd))
+        elif kind == "rate":
+            # 🔴 通道一②：上游 Retry-After / reset 时刻精确冷却（5s 新鲜度防串模型）
+            with _RATE_RESET_LOCK:
+                _rr = _RATE_RESET_UNTIL["_last"]
+                _rr_ts = _RATE_RESET_UNTIL["_ts"]
+                _RATE_RESET_UNTIL["_last"] = None
+            if _rr and (time.time() - _rr_ts) < 5 and _rr > time.time():
+                _cd = min(int(_rr - time.time()), 600)
+                log("⏱️ %s 命中限流：按上游重置时刻精确冷却 %ds（到 %s）"
+                    % (mid, _cd, datetime.fromtimestamp(_rr).strftime("%H:%M:%S")))
         if mid in REASONING_MODELS and kind in ("net", "stream_idle"):
             _cd = min(_cd, REASONING_SHORT_BREAKER_S)
         h["until"] = time.time() + _cd
@@ -2302,6 +2833,14 @@ def mark_ok(mid, ttft=None, elapsed=None):
             _health[mid]["fails"] = 0
             _health[mid]["until"] = 0
             _health[mid]["kind"] = ""
+    # 🔴 通道二③：实测成功 = 模型未下架，销墓碑
+    if _dead_catalog_revive(mid):
+        log("♻️ 墓碑销碑：%s 实测 200，确认已恢复" % mid)
+    # 🔴 通道一⑤：半开探路成功 = 厂商限流已过，整厂复位
+    _ho_host = _model_host(mid, load_models())
+    if _ho_host in _VENDOR_HALFOPEN:
+        _vendor_halfopen_reset(_ho_host)
+        log("✅ 厂商限流半开探路成功：%s 复位（探路 %s）" % (_ho_host, mid))
     # 🔴 2026-10-08 20:35 Phase 1：同步更新 EWMA 指标（ttft 可选）
     # 🔴 2026-10-16 10:00 响应时长 EWMA（elapsed）：慢性子模型自动沉底
     # 🔴 2026-10-16 19:30 先更新 metrics 再写盘：旧顺序 _save_health 在前，
@@ -2529,6 +3068,37 @@ BLACKLIST_MODELS = set(
     ).split(",") if x.strip()
 )
 
+# 🔴 2026-12-22 15:30 硅基流动付费模型硬闸门（萧康拍板·全面核查修正）：
+#   事故：models.json 混入 10 条 SiliconFlow 模型，其中 6 条是官方价格页标价的付费模型，
+#         14:38 实测 zai-org/GLM-4.5-Air 返回 402 "account balance is insufficient"，
+#         还触发 api.siliconflow.cn 整厂商熔断 1800s，把同厂商的免费模型一起拖下水。
+#   权威口径（2026-12-24 10:20 二次核验，官方价格页内嵌 pricingApiItems 实时价）：
+#     ✅ 输入/输出 realTimePriceCnyUnit 均 0.000000 且实测工具调用 200 的对话模型（5 条）：
+#        Qwen/Qwen3-8B / Qwen/Qwen2.5-7B-Instruct / THUDM/GLM-4-9B-0414 /
+#        Qwen/Qwen3.5-4B（256Kctx，默认推理）
+#     ⚠️ 双零但不支持 tools（400 20015/20037）→ 不进工具池：
+#        deepseek-ai/DeepSeek-R1-0528-Qwen3-8B / THUDM/GLM-Z1-9B-0414
+#     ❌ 付费陷阱（精确 id，禁子串匹配）：Pro/Qwen/Qwen2.5-7B-Instruct(¥0.35/M)、
+#        XingChenAGI/Xing4.1-Preview(¥0.30/¥1.20)、zai-org/GLM-5.3-Flash(¥0.80/¥2.80)、
+#        GLM-4.5-Air(¥1/¥6)、Qwen3-30B/32B/14B
+#   ⚠️ 页面内嵌 JSON 的 `price` 字段有误导（GLM-5.3-Flash 标 price=0 但实时价 ¥0.80/¥2.80）
+#      → 唯一权威源 = pricingApiItems.realTimePriceCnyUnit 双零。
+#   治本：白名单制——只对 api.siliconflow.cn 生效，不在白名单的一律拒绝。
+#         以后 auto_intake 再把硅基付费模型写进梯队也进不了候选池（默认拒绝）。
+SILICONFLOW_FREE_WHITELIST = {
+    "Qwen/Qwen3-8B",
+    "Qwen/Qwen2.5-7B-Instruct",
+    "THUDM/GLM-4-9B-0414",
+    "Qwen/Qwen3.5-4B",
+}
+
+
+def _paid_host_blocked(mid, host):
+    """付费厂商硬闸门：硅基流动仅放行官方价格页标「免费」的 4 条，其余一律拒绝。"""
+    if "siliconflow" not in (host or "").lower():
+        return False
+    return mid not in SILICONFLOW_FREE_WHITELIST
+
 
 def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                capability=""):
@@ -2560,26 +3130,57 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
     tiers = load_tiers()
     bypass = set(x.strip() for x in DEAD_POOL_BYPASS.split(",") if x.strip())
     picked = []
+    # 🔴 2026-12-22 全灭诊断：重置 7 道闸计数器，循环里逐道计数
+    _diag = _LAST_EXHAUST_DIAG
+    _diag["ts"] = time.time()
+    _diag["total_in_pool"] = 0
+    _diag["passed"] = 0
+    for _k in _diag["blocked_by"]:
+        _diag["blocked_by"][_k] = 0
+        _diag["blocked_models"][_k] = []
+
+    def _blk(gate, mid):
+        """记一道闸被挡的模型（每模型只记首次命中的那道，防重复计数）。"""
+        _diag["blocked_by"][gate] += 1
+        _lst = _diag["blocked_models"][gate]
+        if len(_lst) < 20:
+            _lst.append(mid)
+
     for tier in tiers:
         for mid in tier:
             m = models.get(mid)
             if not m or not m.get("apiKey"):
                 continue
+            _diag["total_in_pool"] += 1
             # 🔴 2026-12-10 方案A：限免到期自动摘除（PROMO_EXPIRY）
             if _promo_expired(mid):
                 if not _PROMO_EXPIRY_LOGGED.get(mid):
                     _PROMO_EXPIRY_LOGGED[mid] = True
                     log("⏹️ 摘除 %s (限免已于 %s 到期，见 PROMO_EXPIRY)" % (
                         mid, PROMO_EXPIRY.get(mid)))
+                _blk("1_promo_expired", mid)
                 continue
             # 🔴 2026-12-10 闸二：官方限免当日额度用尽提前摘除（防静默转积分计费）。
             #   在到达计费边界前就切到其他免费模型，不依赖上游是否报错
             #   （见 OFFICIAL_FREE_QUOTA / WORKBUDDY_FREE_QUOTA 双表注释）。
             if _promo_daily_check(mid, models):
+                _blk("2_daily_quota", mid)
+                continue
+            # 🔴 2026-12-22 15:30 付费模型硬闸门：硅基流动(host=api.siliconflow.cn)
+            #   仅放行官方价格页标「免费」的 4 条，其余（GLM-4.5-Air 等 6 条付费）
+            #   一律拒绝——14:38 实测 GLM-4.5-Air 402 扣费失败 + 整厂商熔断 1800s。
+            #   放在闸二之后、闸三之前：即使 auto_intake 把付费模型写进梯队也进不了池。
+            #   计入 3_blacklist（同为永久静态拒绝，语义一致，不动诊断结构）。
+            if not bypass and _paid_host_blocked(mid, _model_host(mid, models)):
+                if not _PAID_GATE_LOGGED.get(mid):
+                    _PAID_GATE_LOGGED[mid] = True
+                    log("⛔ 拦截付费模型 %s (硅基流动非官方免费档，见 SILICONFLOW_FREE_WHITELIST)" % mid)
+                _blk("3_blacklist", mid)
                 continue
             # 🔴 2026-10-16 14:45 静态黑名单：已知静默黑洞模型永久跳过（除非显式 DEAD_POOL_BYPASS）
             if mid in BLACKLIST_MODELS and mid not in set(
                 x.strip() for x in DEAD_POOL_BYPASS.split(",") if x.strip()):
+                _blk("3_blacklist", mid)
                 continue
             # 🔴 2026-10-06 14:40 厂商聚合熔断：AMD/NVIDIA 整云挂时跳过同厂商所有模型
             host = _model_host(mid, models)
@@ -2589,6 +3190,7 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                 _until = _VENDOR_COOLDOWN.get(host, 0)
                 _left = max(0, int(_until - time.time()))
                 log("⏭️ 跳过 %s (host=%s 厂商冷却 %ds)" % (mid, host, _left))
+                _blk("4_vendor_breaker", mid)
                 continue
             # 🔴 2026-10-09 09:52 厂商 auth 熔断：同厂商 3 分钟内 2+ 次 auth → 短路
             #   场景：AMD 云级 403（Qwen/MiniCPM 全线），别反复白撞一次 auth
@@ -2596,6 +3198,7 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                 _until_a = _VENDOR_AUTH_COOLDOWN.get(host, 0)
                 _left_a = max(0, int(_until_a - time.time()))
                 log("⏭️ 跳过 %s (host=%s 厂商 auth 冷却 %ds)" % (mid, host, _left_a))
+                _blk("5_vendor_auth", mid)
                 continue
             if not health_ok(mid) and mid not in bypass:
                 # 🔴 2026-10-10 11:25 显式日志：之前静默跳过 → 用户看不到主力（sensenova/glm-4.6v 等）
@@ -2606,9 +3209,11 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                     log("⏭️ 跳过 %s (单模型熔断 %s 冷却 %ds)" % (mid, _h.get("kind", "?"), _left))
                 else:
                     log("⏭️ 跳过 %s (health_ok=False)" % mid)
+                _blk("6_single_circuit", mid)
                 continue
             # 🔴 2026-10-05 20:20 智能模态路由：多模态请求必须落到有视觉能力的模型
             if needs_multimodal and not is_multimodal_capable(m):
+                _blk("7_capability_filter", mid)
                 continue
             # 🔴 2026-10-19 A1：本地兜底（ollama）先探端口，未安装/未启动直接跳过
             # 🔴 2026-10-22 萧康拍板：ROUTER_DISABLE_LOCAL 默认 1 → 本地模型永久排除
@@ -2621,9 +3226,11 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                 elif not _LOCAL_PROBE.get("logged"):
                     _LOCAL_PROBE["logged"] = True
                     log("⏭️ 跳过本地兜底 %s（ollama 未安装/未启动：127.0.0.1 端口不通）" % mid)
+                _blk("7_capability_filter", mid)
                 continue
             # 🔴 2026-10-05 智能路由：复杂任务跳过弱模型
             if skip_weak and _is_weak_model(mid, m):
+                _blk("7_capability_filter", mid)
                 continue
             # 🔴 2026-10-05 修复：需要 tools 时，若模型最近因 tool_limit 失败（不支持并行 tool-calls），
             #   直接跳过、不要等冷却结束再撞一次。省掉每次请求 3-5s 的白开开销。
@@ -2632,16 +3239,20 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
                 hs = _health.get(mid) or {}
                 tls = hs.get("tool_limited_since") or 0
                 if tls and (time.time() - tls) < 2 * 3600:
+                    _blk("7_capability_filter", mid)
                     continue  # 6 小时内已确认不支持 -> 直接让路
             # 🔴 2026-11-03 移除 badreq 6h 候选短路（误杀视觉主力 → 视觉池坍缩 → 无可用候选）。
             #   400 badreq 的正常冷却（30-120s，见 cooldown_seconds）已足够，
             #   坏模型靠冷却 + health_weight 沉底即可，不再 6h 锁死。
             mx = m.get("maxInputTokens") or 0
             if mx and need_tokens > mx * 0.9:
+                _blk("7_capability_filter", mid)
                 continue
             if need_tools and not m.get("supportsToolCall"):
+                _blk("7_capability_filter", mid)
                 continue
             picked.append(m)
+            _diag["passed"] += 1
 
     # 🔴 2026-10-08 20:35 Phase 1：按健康权重降序产出，权重相同时保持原梯队顺序
     #    使用 Python sorted 稳定排序，同权重保持插入顺序
@@ -2651,9 +3262,33 @@ def candidates(need_tokens, need_tools, skip_weak=False, needs_multimodal=False,
     #    命中能力轴的 S/A 级模型上浮；未命中/无能力标签 = 加 0，老行为逐位不变。
     _cap_on = bool(capability) and capability not in CAPABILITY_NOOP
     picked.sort(key=lambda mm: -(
-        health_weight(mm.get("id", "")) * _soft_quota_factor(mm.get("id", ""), models)
+        health_weight(mm.get("id", ""))
+        * _soft_quota_factor(mm.get("id", ""), models)
+        * _promo_quota_factor(mm.get("id", ""), models)   # 12-23 额度轮换：剩余额度少的自动让位
         + (capability_bonus(mm.get("id", ""), capability) if _cap_on else 0.0)))
+    # 🔴 通道一④：厂商限流半开探路——冷却到期后每厂商一次只放行权重最高的 1 个模型，
+    #   杜绝"复活第一枪"多模型并发再把限流云打爆；成功复位 / 失败续冷（见 mark_ok/mark_fail）。
+    _now = time.time()
+    _ho_seen = {}
+    _ho_final = []
     for m in picked:
+        _mid = m.get("id", "")
+        _host = _model_host(_mid, models)
+        _ho = _VENDOR_HALFOPEN.get(_host)
+        if _ho and _now >= _ho["until"]:
+            _VENDOR_HALFOPEN.pop(_host, None)   # 半开窗过期未见探路 → 恢复正常
+            _ho = None
+        if _ho and _now >= _VENDOR_COOLDOWN.get(_host, 0):
+            if _host in _ho_seen:
+                _blk("4_vendor_breaker", _mid)
+                _diag["passed"] -= 1
+                continue
+            _ho_seen[_host] = _mid
+            if not _ho.get("probe"):
+                _ho["probe"] = _mid
+                log("🔓 厂商限流半开探路：%s 放行 %s（同厂商其余模型暂缓）" % (_host, _mid))
+        _ho_final.append(m)
+    for m in _ho_final:
         yield m
 
 
@@ -4247,6 +4882,127 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type="",
 
     # ---------------- 全灭兜底 ----------------
     _stats["fails"] += 1
+    _AWAKE_EPISODE_TS[0] = time.time()   # 置全灭标记：唤醒线程此后 5min 内打真实探活
+
+    # 🔴 2026-12-22 方案C·A（萧康拍板）：全灭后「等待 + 周期探活 + 就地重发」
+    #   旧版（12-21）只在唤醒信号已置位时探一次就返回——竞态下几乎从不命中，等于死代码，
+    #   任务照样软着陆入队卡死。新版：走到全灭兜底时先判断病因——
+    #   · 额度耗尽型全灭（quota/dead/auth 锁当日末）→ 当天不会恢复，sleep 无意义
+    #     还会拖死客户端 → 跳过等待，直接软着陆（沿用 12-19 熔断判据）
+    #   · 短时全灭（net/rate/server/stream_idle 几十秒冷却）→ 进入等待窗口
+    #     ROUTER_AWAKE_WAIT_S（默认 90s），每 ROUTER_AWAKE_PROBE_S（默认 15s）重探
+    #     候选池；一旦有货就**就地 do_request 重发**，成功直接 return 给原客户端
+    #     —— 这才是真正"间隔探测到有可用模型时自动激活任务"，结果不丢、无需手动重发。
+    #   成本：仅全灭时付出等待；正常路径零开销。等待上限受外层 deadline 约束不越界。
+    _quota_exhausted, _quota_diag = _pool_exhausted_by_quota()
+    _awake_wait = 0 if _quota_exhausted else ROUTER_AWAKE_WAIT_S
+    if _awake_wait > 0:
+        _remain_now = max(0, int(deadline - time.time()))
+        # 🔴 2026-12-22 15:22 根治：等待窗口给【独立预算】，不再被原预算吃成 0。
+        #   旧式 _window = min(90, remain-20)：全灭时 100s 预算已烧完(remain=0)
+        #   → 窗口=0 → 探 0 次 → 等待激活形同虚设（15:11 日志实锤「窗口 0s」）。
+        #   「探测到可用模型自动激活」本就需要额外等待时间，这个代价必须付。
+        #   取自 ROUTER_AWAKE_WAIT_S 独立计时，不受 deadline 约束；重发用短 timeout
+        #   快速验证，命中即交付、未命中在窗口末干净入队（最多多等 ROUTER_AWAKE_WAIT_S）。
+        _window = _awake_wait
+        log("🌅 全灭等待激活：短暂全灭（%s）→ 独立窗口 %ds，每 %ds 重探候选（原预算余 %ds）"
+            % (_quota_diag, _window, ROUTER_AWAKE_PROBE_S, _remain_now))
+        _awake_deadline = time.time() + _window
+        _probe_n = 0
+        _wake_sends = 0
+        _awake_tried = set(tried)   # 本窗口已试模型：失败不再重复撞，继续探新候选
+        while time.time() < _awake_deadline:
+            time.sleep(min(ROUTER_AWAKE_PROBE_S, max(1, _awake_deadline - time.time())))
+            _probe_n += 1
+            # 优先消费唤醒线程写的真实信号；超过新鲜度上限的陈旧信号一律丢弃
+            # （12-23 11:32 实锤：755s 前的旧信号被误当"刚唤醒"，抢跑撞上冷却刚清的模型）
+            _has_signal = _AWAKE_SIGNAL[0]
+            if _has_signal:
+                _sig_age = time.time() - _AWAKE_SIGNAL[1]
+                _AWAKE_SIGNAL[0] = False
+                if _sig_age <= ROUTER_AWAKE_SIGNAL_MAX_AGE_S:
+                    log("🌅 收到唤醒信号（%.0fs 前）→ 重探候选" % _sig_age)
+                else:
+                    _has_signal = False
+                    log("🌅 忽略陈旧唤醒信号（%.0fs 前 > %ds）→ 按周期探活"
+                        % (_sig_age, ROUTER_AWAKE_SIGNAL_MAX_AGE_S))
+            _awake_cands = []
+            try:
+                _awake_cands = list(candidates(need_tokens, need_tools, skip_weak=skip_weak,
+                                               needs_multimodal=needs_multimodal,
+                                               capability=capability))
+            except Exception as _e_ac:
+                log("⚠️ 唤醒重探异常: %s" % _e_ac)
+            # 🔴 2026-12-23 根治：本轮取最多 ROUTER_AWAKE_PROBE_MAX_CANDS 个未试候选，
+            #   任一重发失败只把该模型加入 _awake_tried，**继续试下一个/下一轮探活**，
+            #   直到窗口耗尽才入队。旧版 _wake_attempted=True 在首次重发前置位，
+            #   第一次失败即跳出 while 入队（注释"失败继续探"从未生效）。
+            _awake_batch = [_ac for _ac in _awake_cands
+                            if _ac.get("id") not in _awake_tried][:ROUTER_AWAKE_PROBE_MAX_CANDS]
+            if not _awake_batch:
+                if _probe_n == 1 or _probe_n % 4 == 0:
+                    log("🌅 第 %d 次探活：候选池仍空/全试过（信号=%s）→ 继续等"
+                        % (_probe_n, _has_signal))
+                continue
+            # 🔴 2026-12-22 15:22：独立窗口下不再看原预算剩余（原预算早已烧完），
+            #   改用独立短 timeout（默认 30s）快速验证——命中即交付，失败继续探。
+            _retry_to = int(os.environ.get("ROUTER_AWAKE_RETRY_TIMEOUT", "30"))
+            for _bi, _awake_pick in enumerate(_awake_batch, 1):
+                if time.time() >= _awake_deadline:
+                    break
+                _awake_mid = _awake_pick["id"]
+                _awake_tried.add(_awake_mid)
+                _wake_sends += 1
+                log("🌅 第 %d 次探活命中：候选 %s（共 %d 个，本轮 %d/%d）→ 就地重发激活任务（独立超时 %ds）"
+                    % (_probe_n, _awake_mid, len(_awake_cands), _bi, len(_awake_batch), _retry_to))
+                _awake_payload = dict(cur_payload)
+                # 🔴 2026-12-24 09:45 根治「重发漏换 model 字段 → 12 模型误判 dead」：
+                #   cur_payload["model"] 在正常 dispatch 里按 picked 逐次改写（见 3961 行），
+                #   但本路径沿用上一次失败尝试的 model 名去发给**另一个厂商** →
+                #   上游回 404 model_not_found → classify 归 dead → 锁到当日末。
+                #   12-24 09:05:51~09:06:32 实测：agnes/TokenHub/sensenova/AMD 共 12 个
+                #   健康模型被一次网络抖动连带判死（agnes 实测：model 正确 200/0.7s，
+                #   model 写错 404/0.24s）。重发前必须按 _awake_pick 还原上游模型名。
+                _awake_payload["model"] = _awake_pick.get("upstreamId") or _awake_mid
+                _awake_payload["stream"] = False
+                _awake_status, _awake_body, _awake_err = do_request(
+                    _awake_pick, _awake_payload, False,
+                    timeout=_retry_to, precheck=True, force_cffi=forced)
+                if _awake_err is None and 200 <= _awake_status < 300:
+                    _awake_txt = ""
+                    try:
+                        _awake_obj = json.loads(_awake_body) if isinstance(_awake_body, str) else {}
+                        _awake_choices = _awake_obj.get("choices") or []
+                        if _awake_choices:
+                            _awake_txt = (_awake_choices[0].get("message") or {}).get("content") or ""
+                            if _awake_choices[0].get("message", {}).get("tool_calls"):
+                                _awake_txt = "tool_calls"
+                    except Exception:
+                        _awake_txt = "unparsed"
+                    if _awake_txt:
+                        mark_ok(_awake_mid, elapsed=_retry_to)
+                        log("✅ 自动激活成功：模型=%s（non-stream 命中，%d 字）"
+                            "→ 结果直接交付原客户端，任务不再卡死"
+                            % (_awake_mid, len(_awake_txt) if isinstance(_awake_txt, str) else 0))
+                        _stats["switches"] += 1
+                        return _awake_status, _awake_body, _awake_mid
+                    else:
+                        log("⚠️ 自动激活 200 但正文空 → 当失败继续探")
+                        _awake_kind = "empty"
+                        mark_fail(_awake_mid, _awake_kind)
+                        _fail_kinds.append(_awake_kind)
+                else:
+                    _awake_kind = classify(_awake_status, _awake_body) if _awake_err is None else "net"
+                    mark_fail(_awake_mid, _awake_kind)
+                    log("⚠️ 自动激活重发失败：模型=%s kind=%s → 继续探其余候选/下一轮"
+                        % (_awake_mid, _awake_kind))
+                    _fail_kinds.append(_awake_kind)
+        log("🌅 全灭等待窗口耗尽（%ds，探 %d 次，重发 %d 次均未成功）→ 正常入队"
+            % (int(time.time() - (_awake_deadline - _window)), _probe_n, _wake_sends))
+    elif _quota_exhausted:
+        log("🛑 额度耗尽型全灭（%s）→ 跳过等待（当天不会恢复），直接软着陆入队"
+            % _quota_diag)
+
     os.makedirs(QUEUE_DIR, exist_ok=True)
     _qrec = {"payload": payload, "last_err": last_err,
              "tried": sorted(tried), "ts": datetime.now().isoformat()}
@@ -4443,9 +5199,20 @@ class Handler(BaseHTTPRequestHandler):
                                                 if (time.time() - e["t"]) <= _VENDOR_WINDOW_S])}
                     for h, u in _VENDOR_COOLDOWN.items()
                 },
+                # 🔴 2026-12-24 通道一：限流厂商档案 + 半开探路状态
+                "rate_profiles": VENDOR_RATE_PROFILES,
+                "vendor_halfopen": {
+                    h: {"until": datetime.fromtimestamp(ho["until"]).strftime("%H:%M:%S"),
+                        "probe": ho.get("probe")}
+                    for h, ho in _VENDOR_HALFOPEN.items()
+                },
+                # 🔴 2026-12-24 通道二：动态目录漂移与下架墓碑
+                "dead_catalog_size": len(_dead_catalog),
+                "catalog_drift_file": CATALOG_FILE,
             }
             self._send(200, json.dumps({"stats": _stats, "router": info, "models": hs,
-                                        "metrics": mm, "last_routing": dict(_last_routing)},
+                                        "metrics": mm, "last_routing": dict(_last_routing),
+                                        "exhaust_diag": _LAST_EXHAUST_DIAG},
                                        ensure_ascii=False, indent=1))
         else:
             self._send(404, '{"error":"not found"}')
@@ -5401,6 +6168,11 @@ def _port_already_served() -> bool:
 
 
 def main():
+    # 🔴 2026-12-24 10:15 修复：_PROMO_DAILY_PERSIST 必须在 main 内声明 global，
+    #   否则下方 `_PROMO_DAILY_PERSIST = True` 只是 main 的局部变量 → 模块全局恒为 False
+    #   → _promo_daily_save_locked() 永远跳过写盘 → 额度计数只在内存涨、重启即归零
+    #   → 已用尽的免费模型「复活」继续撞额度（有转积分真扣钱风险）。
+    global _PROMO_DAILY_PERSIST
     # 🔴 2026-10-17 双实例防护第一关：端口已被健康实例占用则直接退出
     if _port_already_served():
         return
@@ -5408,6 +6180,9 @@ def main():
     _startup_self_check()
     # 先把落盘的熔断记录捞回来：登录自启/重启后不会"复活第一枪"再去撞已欠费模型
     restored = _load_health()
+    _dead_catalog_load()     # 🔴 2026-12-24 通道二：恢复 404/410 下架墓碑（跨天不复活）
+    _promo_daily_load()      # 🔴 2026-12-24：限免额度计数跨重启恢复（防重复消耗/误计费）
+    _PROMO_DAILY_PERSIST = True   # 仅服务实例开放写盘；离线 import/诊断永不覆盖生产计数
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     log("failover_router 启动: http://127.0.0.1:%d/v1/chat/completions  队列目录=%s  PID=%d 已恢复熔断记录=%d条"
         % (PORT, QUEUE_DIR, os.getpid(), restored))
@@ -5547,6 +6322,115 @@ def _check_disk_and_trim():
         pass
 
 
+def _catalog_extract_ids(j):
+    """兼容各家 /v1/models 返回形态：{"data":[...]} / {"models":[...]} / 顶层数组。"""
+    out = set()
+    if isinstance(j, list):
+        for x in j:
+            if isinstance(x, dict) and x.get("id"):
+                out.add(str(x["id"]))
+    elif isinstance(j, dict):
+        for k in ("data", "models"):
+            v = j.get(k)
+            if isinstance(v, list):
+                for x in v:
+                    if isinstance(x, dict) and x.get("id"):
+                        out.add(str(x["id"]))
+                return out
+        if j.get("id"):
+            out.add(str(j["id"]))
+    return out
+
+
+def catalog_probe(models=None, report_path=None, persist=None):
+    """通道二②：主动探测动态目录厂商 /v1/models，产出漂移报告 + 销墓碑。
+
+    ⚠️ 边界铁律：只读探测、只写报告、只销墓碑；**绝不自动增删 models.json 或梯队**
+    （新上架模型必须先按铁律 31/34 查官方价格页 + 实测免费 + 人工确认，防误扣费）。
+    任何单厂商异常都被吞掉，不影响主路由调度。
+    """
+    models = models if models is not None else load_models()
+    if persist is None:
+        persist = _PROMO_DAILY_PERSIST
+    report_path = report_path or CATALOG_FILE
+    by_host = {}
+    for mid, m in models.items():
+        if not isinstance(m, dict) or not m.get("apiKey"):
+            continue
+        host = _model_host(mid, models)
+        if host in CATALOG_DYNAMIC_HOSTS:
+            by_host.setdefault(host, []).append(mid)
+    report = {"ts": datetime.now().isoformat(timespec="seconds"), "hosts": {}}
+    changed = []
+    for host, mids in by_host.items():
+        rec = {"status": "skip", "upstream_count": 0, "local_count": len(mids),
+               "missing_upstream": sorted(mids), "new_upstream": [], "revived": []}
+        try:
+            src = models[mids[0]]
+            url = src.get("url") or ""
+            base = re.sub(r"/v1/chat/completions.*$", "", url)
+            if base == url:
+                rec["status"] = "no_catalog_url"
+            else:
+                cat_url = base + "/v1/models"
+                req = urllib.request.Request(
+                    cat_url, headers={"Authorization": "Bearer " + str(src["apiKey"]),
+                                      "Accept": "application/json"})
+                if HAS_CFFI and _host_needs_cffi(host):
+                    import curl_cffi.requests as _cr
+                    _r = _cr.get(cat_url, headers=dict(req.headers),
+                                 impersonate=_cffi_impersonate(),
+                                 proxies=CFFI_NO_PROXY, timeout=5, verify=False)
+                    j = _r.json()
+                else:
+                    with NO_PROXY_OPENER.open(req, timeout=5) as _r:
+                        j = json.loads(_r.read().decode("utf-8", "replace"))
+                upstream = _catalog_extract_ids(j)
+                local = set(mids)
+                rec.update({"status": "ok", "upstream_count": len(upstream),
+                            "missing_upstream": sorted(local - upstream),
+                            "new_upstream": sorted(upstream - local)[:30]})
+                # 通道二③：墓碑 id 在上游重现 → 自动销碑复活
+                revived = sorted([mid for mid in _dead_catalog
+                                  if _dead_catalog[mid].get("host") == host and mid in upstream])
+                if revived:
+                    for mid in revived:
+                        _dead_catalog_revive(mid)
+                        with _state_lock:
+                            _h = _health.get(mid)
+                            if isinstance(_h, dict) and _h.get("kind") == "dead":
+                                _h["until"] = 0
+                                _h["fails"] = 0
+                                _h["kind"] = ""
+                    _save_health()
+                    log("♻️ 目录回归复活：%s 在 %s /v1/models 重现 → 销墓碑 + 清 dead 冷却"
+                        % (", ".join(revived[:8]), host))
+                rec["revived"] = revived
+        except Exception as e:
+            rec["status"] = "error:%s" % type(e).__name__
+        report["hosts"][host] = rec
+        # 无变化不刷日志（指纹 = 状态 + 关键差异）
+        fp = (rec["status"], tuple(rec["missing_upstream"]),
+              tuple(rec["new_upstream"]), tuple(rec["revived"]))
+        if _LAST_CATALOG_REPORT.get(host) != fp:
+            _LAST_CATALOG_REPORT[host] = fp
+            changed.append((host, rec))
+    if persist:
+        try:
+            _atomic_json_write(report_path, report)
+        except Exception as e:
+            log("⚠️ 目录漂移报告落盘失败: %s" % e)
+    for host, rec in changed:
+        if rec["status"] == "ok":
+            log("📇 目录漂移 %s：上游 %d / 本地 %d | 下架候选 %d | 新上架候选 %d（只报告不自动接入）%s"
+                % (host, rec["upstream_count"], rec["local_count"],
+                   len(rec["missing_upstream"]), len(rec["new_upstream"]),
+                   (" | 复活 " + ",".join(rec["revived"])) if rec["revived"] else ""))
+        else:
+            log("📇 目录探测 %s：%s（不影响路由）" % (host, rec["status"]))
+    return report
+
+
 def _watchdog_pid_alive(pid) -> bool:
     """Windows 判断进程是否存在（OpenProcess 查询，零信号副作用）。"""
     try:
@@ -5605,22 +6489,149 @@ def _ensure_watchdog_alive():
 
 def _start_maintenance_daemon(interval_s=1800):
     """后台守护线程：60s tick —— 看门狗互监 + 每 30 分钟 GC（队列归档/备份清理/磁盘监控）。"""
+    # 🔴 2026-12-22 方案C（萧康拍板·A+B 双管）：
+    #   A 真实探活：每 30s 打 1 个 max_tokens=1 的轻量请求，确认候选池里
+    #     "真有模型能响应"。旧版只看 candidates() 非空（纯内存），但 quota/dead
+    #     锁当日末时候选池一直"非空"却全灭 → 唤醒信号永远不写 → 任务卡死。
+    #     现在只在"最近发生过全灭"时(_AWAKE_PROBE_ACTIVE)才打真实请求，平时零开销。
+    #   B 每日解锁：跨天 0 点后清 quota/dead/auth 当日末锁 + 厂商熔断，额度重置
+    #     后模型立刻回池（health_ok 只惰性判 until，够不到主动清厂商聚合表）。
+    _prev_nonempty = [False]
+    _awake_probe_lock = threading.Lock()
+
+    def _probe_live():
+        """真实探活：从候选池挑 1 个模型打 max_tokens=1 请求，确认真能响应。
+        返回 (是否真有可用, 候选数)。只在有候选时打，零候选直接 False。"""
+        try:
+            c = list(candidates(0, False, skip_weak=False))
+        except Exception as _e_p:
+            log("⚠️ 唤醒探测异常: %s" % _e_p)
+            return False, 0
+        if not c:
+            return False, 0
+        # 门控：仅"最近发生过全灭"时才打真实请求；平时纯内存判断（零上游开销）
+        _now = time.time()
+        if (_now - _AWAKE_EPISODE_TS[0]) > _AWAKE_EPISODE_WINDOW:
+            return True, len(c)   # 近期无全灭 → 候选非空即视为健康，不打真实请求
+        # 节流：距上次真实探活 < ROUTER_AWAKE_PROBE_S 则复用上次结果，不重复打
+        if _AWAKE_PROBE_LAST[0] and (_now - _AWAKE_PROBE_LAST[0]) < ROUTER_AWAKE_PROBE_S:
+            return _AWAKE_REAL_OK[0], len(c)
+        _AWAKE_PROBE_LAST[0] = _now
+        # 打轻量请求：探测用最小 payload，non-stream，超时 10s
+        _probe_payload = {"messages": [{"role": "user", "content": "ping"}],
+                          "stream": False, "max_tokens": 1}
+        for _cand in c[:3]:   # 最多试 3 个，避免探活本身拖太久
+            _mid = _cand.get("id")
+            if not _mid:
+                continue
+            try:
+                _st, _body, _err = do_request(_cand, dict(_probe_payload), False,
+                                              timeout=10, precheck=True)
+                if _err is None and 200 <= _st < 300:
+                    _AWAKE_REAL_OK[0] = True
+                    return True, len(c)
+            except Exception as _e_pr:
+                log("⚠️ 真实探活 %s 异常: %s" % (_mid, _e_pr))
+                continue
+        _AWAKE_REAL_OK[0] = False
+        return False, len(c)
+
+    def _daily_unlock():
+        """每日 0 点解锁：清 quota/dead/auth 当日末锁 + 厂商熔断，写盘。
+        health_ok 只惰性判 until<=now，但厂商聚合/_VENDOR_AUTH 表需要主动清。
+        🔴 2026-12-23 11:38 根治：判据改为磁盘持久化日期（.daily_unlock_date）。
+        文件缺失时只登记今天并跳过解锁——宁可少解一次，绝不误清当日额度锁。"""
+        _today = datetime.now().strftime("%Y-%m-%d")
+        try:
+            _last = open(_DAILY_UNLOCK_FILE, encoding="utf-8").read().strip() \
+                if os.path.isfile(_DAILY_UNLOCK_FILE) else ""
+        except Exception:
+            _last = ""
+        if _last == _today:
+            _DAILY_UNLOCK_DATE[0] = _today
+            return
+        # 首次部署/文件丢失：只登记今天，不做全量解锁，避免重启误解锁当日额度锁
+        if not _last:
+            try:
+                with open(_DAILY_UNLOCK_FILE, "w", encoding="utf-8") as _f:
+                    _f.write(_today)
+                _DAILY_UNLOCK_DATE[0] = _today
+            except Exception as _e_uw:
+                log("⚠️ 每日解锁日期落盘失败: %s" % _e_uw)
+                return
+            log("🌅 每日解锁日期初始化=%s（跳过解锁，保护当日额度锁）" % _today)
+            return
+        # 真跨天：先落盘日期，再清锁（避免清了锁却没记住日期、重启后再清一次）
+        try:
+            with open(_DAILY_UNLOCK_FILE, "w", encoding="utf-8") as _f:
+                _f.write(_today)
+        except Exception as _e_uw:
+            log("⚠️ 每日解锁日期落盘失败，本次跳过解锁: %s" % _e_uw)
+            return
+        _DAILY_UNLOCK_DATE[0] = _today
+        _freed = []
+        with _state_lock:
+            for _mid, _h in list(_health.items()):
+                if not isinstance(_h, dict):
+                    continue
+                if _h.get("kind") in ("quota", "quota_account", "quota_model", "dead", "auth") and (_h.get("until") or 0) > time.time():
+                    _h["until"] = 0
+                    _h["fails"] = 0
+                    _h["kind"] = ""
+                    _freed.append(_mid)
+            _VENDOR_COOLDOWN.clear()
+            _VENDOR_AUTH_COOLDOWN.clear()
+            # 兼容历史切片回归（只抽取 _daily_unlock 函数体，不含新全局）
+            if "_VENDOR_HALFOPEN" in globals():
+                _VENDOR_HALFOPEN.clear()
+        if _freed:
+            _save_health()
+        log("🌅 每日解锁：清 %d 个 quota/dead/auth 当日末锁 + 厂商熔断 → %s"
+            % (len(_freed), ", ".join(_freed[:8])))
+
     def _loop():
         tick = 0
+        # 通道二②：启动后 30s 做首次目录探测，之后每 CATALOG_PROBE_INTERVAL_S（默认 30min）
+        _catalog_next_ts = time.time() + 30
         while True:
             try:
-                time.sleep(60)
+                time.sleep(30)
                 tick += 1
-                # 🔴 2026-10-17 看门狗互监：watchdog 死了路由负责拉起（单向监护的盲区）
-                _ensure_watchdog_alive()
-                if tick * 60 >= interval_s:
+                # 动态目录漂移探测（只读报告 + 销墓碑，绝不自动改 models.json）
+                if time.time() >= _catalog_next_ts:
+                    _catalog_next_ts = time.time() + CATALOG_PROBE_INTERVAL_S
+                    try:
+                        catalog_probe()
+                    except Exception as _e_cp:
+                        log("⚠️ 目录漂移探测异常（不影响主流程）: %s" % _e_cp)
+                # 看门狗互监（每 60s = 每 2 个 tick）
+                if tick % 2 == 0:
+                    _ensure_watchdog_alive()
+                # B 每日解锁：每个 tick 检查日期，跨天自动执行（0 点后首个 tick）
+                try:
+                    _daily_unlock()
+                except Exception as _e_du:
+                    log("⚠️ 每日解锁异常（不影响主流程）: %s" % _e_du)
+                # A 真实探活唤醒：每个 tick = 30s 探一次
+                try:
+                    _live_ok, _cnt = _probe_live()
+                    if _live_ok and not _prev_nonempty[0]:
+                        # 上 tick 全灭 → 本 tick 真有模型响应：翻转瞬间写唤醒信号
+                        with _awake_probe_lock:
+                            _AWAKE_SIGNAL[0] = True
+                            _AWAKE_SIGNAL[1] = time.time()
+                        log("🌅 真实探活：候选池由灭转活（%d 候选，探活 200）→ 写唤醒信号" % _cnt)
+                    _prev_nonempty[0] = _live_ok
+                except Exception as _e_awk:
+                    log("⚠️ 唤醒探测异常（不影响主流程）: %s" % _e_awk)
+                if tick * 30 >= interval_s:
                     tick = 0
                     _cleanup_queue_expired()
                     _cleanup_backups()
                     _check_disk_and_trim()
             except Exception as e:
                 print("[GC] 守护线程异常: %s" % e)
-                time.sleep(60)
+                time.sleep(30)
     t = threading.Thread(target=_loop, name="router-maintenance", daemon=True)
     t.start()
     # 启动时立刻做一次 GC（不等 30 分钟）

@@ -34,7 +34,8 @@ http://127.0.0.1:8788/v1/chat/completions
 
 ```
 ① 双击「一键上手.bat」   ← 自动探测 Python，拉引导向导
-② 选一个免费厂商编号     ← 内置 6 家：智谱/商汤/硅基/千帆/NVIDIA/Z.ai
+② 选一个免费厂商编号     ← 内置多家：智谱/商汤/硅基/火山方舟/美团 LongCat/NVIDIA/Z.ai 等
+                            （千帆、百炼已核实存在静默转计费风险，默认切断）
 ③ 粘回 Key             ← 向导自动验证 → 写进 models.json（自动补中继条目）
 ④ 起中继守护            ← 哨兵→看门狗→路由，约 30 秒 /health 200
 ⑤ 重启 WorkBuddy，聊天模型下拉选「自愈中继(8788·全模型兜底)」
@@ -86,6 +87,25 @@ L4 failover_router.py → 实际对外服务 :8788
 
 即使进程被杀，3 分钟内自动恢复。
 
+## 故障分型：限流 ≠ 欠费 ≠ 下架
+
+2026-12-24 起，路由对三类故障走**独立通道**，互不误伤：
+
+| 故障类型 | 识别 | 处理 | 恢复 |
+|---|---|---|---|
+| **限流**（agnes / AMD / NVIDIA / 商汤 / LongCat 等） | 429 + `rate` / `rate_6004` / `Retry-After` | 单模型精确冷却（优先按上游给的 `Retry-After` / `reset at`）；厂商档案聚合后**半开只放 1 个探路** | 成功即整厂复位；失败续冷 90s（封顶 300s） |
+| **额度/欠费** | `quota_account` / `quota_model` / `402` | 账户级才触发厂商 1800s 聚合；`quota_model`（如 `SetLimitExceeded`）只锁单模型 | 跨天 `_daily_unlock()` 自动解锁 |
+| **模型下架/目录变更** | 404/410 且近 600s 无成功 | 写 `.dead_catalog.json` 持久墓碑；每 30min 只读探测 `/v1/models` 生成 `.catalog_drift.json` | 上游重现自动销碑；**新模型只报告、绝不自动增删 `models.json`** |
+
+> 接入新模型前必查官方实时价格页 + 实测零费用（硅基流动以 `pricingApiItems.realTimePriceCnyUnit` 双零为准，内嵌 `price` 字段有误导），确认免费后再人工登记。
+
+## 运行回归
+
+```bash
+pip install -r requirements.txt
+python tests/run_all.py        # 6 套回归，不启服务、与生产落盘物理隔离
+```
+
 ## 诚实的限制声明
 
 - 免费模型**不保证 SLA**：随时可能收费、下线、改限流。本 skill 的价值是"自动跟上变化"，不是"保证永不故障"。
@@ -105,4 +125,4 @@ L4 failover_router.py → 实际对外服务 :8788
 
 ## 许可
 
-个人使用/研究。部署到服务器或商业环境前，请确认各厂商的服务条款允许该用途。
+MIT（见 `LICENSE`）。部署到服务器或商业环境前，请确认各厂商的服务条款允许该用途。

@@ -1,0 +1,9 @@
+# failover-router-skill 运行依赖
+# Python 3.10+（推荐 3.11 / 3.12）
+#
+# 过 WAF 的厂商域名（AMD / Agnes 等需要 Chrome TLS 指纹）必须安装 curl_cffi；
+# 未安装时路由自动降级到标准库 urllib，多数厂商仍可用，仅指纹校验域名受限。
+curl_cffi>=0.7.0
+
+# 其余全部使用 Python 标准库：urllib / http.server / json / threading / subprocess
+# 回归测试：python tests/run_all.py

@@ -3,8 +3,14 @@ __pycache__/
 *.pyc
 *.pyo
 
-# 运行期生成物（不入库）
+# 运行期生成物（不入库 · 2026-12-24 开源卫生收口）
 *.log
 *.pid
+*.bak
+watchdog.heartbeat
 .failover_health.json
+.promo_daily.json
+.dead_catalog.json
+.catalog_drift.json
 _failover_queue/
+*.miora
