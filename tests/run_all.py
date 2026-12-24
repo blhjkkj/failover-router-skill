@@ -16,10 +16,18 @@ CASES = sorted(glob.glob(os.path.join(HERE, "_test_*.py")))
 
 
 def main():
+    # 干净检出无用户配置时，自动指向零密钥 CI fixture（不覆盖用户已有配置）
+    env = dict(os.environ)
+    user_models = os.path.expanduser(os.path.join("~", ".workbuddy", "models.json"))
+    fixture = os.path.join(HERE, "fixtures", "models.ci.json")
+    if not env.get("ROUTER_MODELS_FILE") and not os.path.isfile(user_models):
+        env["ROUTER_MODELS_FILE"] = fixture
+        print("未发现用户 models.json，使用零密钥 CI fixture 跑回归")
+
     failed = []
     for path in CASES:
         name = os.path.basename(path)
-        r = subprocess.run([sys.executable, path], cwd=ROOT,
+        r = subprocess.run([sys.executable, path], cwd=ROOT, env=env,
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         tail = (r.stdout + r.stderr).strip().splitlines()
         verdict = tail[-1] if tail else "(no output)"

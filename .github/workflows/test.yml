@@ -26,7 +26,7 @@ jobs:
       - name: 准备隔离模型配置（CI 无用户 ~/.workbuddy/models.json）
         run: |
           mkdir -p ~/.workbuddy
-          cp templates/models.template.json ~/.workbuddy/models.json
+          cp tests/fixtures/models.ci.json ~/.workbuddy/models.json
 
       - name: 语法编译检查
         run: python -m compileall -q failover_router.py watchdog.py sentry.py scripts/ onboarding/ tests/
