@@ -19,6 +19,22 @@ http://127.0.0.1:8788/v1/chat/completions
 | 上下文断在错误里 | 切换后原样重发，连续不丢 |
 | 需要盯它、重启它 | 三层守护自动恢复 |
 
+## 🗺️ 目录地图（为什么看起来文件多）
+
+仓库同时提供**两种安装形态**，因此约 37 个文件是规则要求的镜像副本（总计 88 个文件、源码约 2 MB，不含运行态）：
+
+| 区域 | 文件数 | 作用 |
+|---|---|---|
+| 根目录 + `scripts/` + `onboarding/` + `templates/` | 约 37 | **Skill 安装形态**：拷到 `~/.workbuddy/skills/failover-router-skill/` 即用（根 `SKILL.md` 必须大写） |
+| `plugin/skills/failover-router-skill/` | 37 | **插件包内嵌镜像**：WorkBuddy 插件规范强制插件自包含，安装时只拷 `plugin/`，故必须自带一份 |
+| `plugin/.codebuddy-plugin/` + `plugin/README.md` | 3 | 插件清单与说明 |
+| Windows `.bat` / `.pyw` 启动器 | 11 | 双击即用，零控制台弹窗 |
+| `tests/` + `.github/` | 11 | 6 套回归 + CI 出厂质检门禁 |
+| 根 `failover_router.py` | 1 | 测试/CI 的 `import failover_router` 入口（与 `scripts/`、`plugin/.../scripts/` 三份 sha 严格一致） |
+
+> 镜像一致性由 `push_router_to_github.py` 的 `sync_nested()` 自动同步，并由 CI 的 `check_sync.py` 每次 push 强制校验——不会出现「改了外层忘了内嵌」的分叉。
+> 你只需要按上方「快速开始」选一条路，**不必关心双份结构**。
+
 ## 快速开始
 
 ### ⭐ 小白路径：一键上手（30 秒起步）
