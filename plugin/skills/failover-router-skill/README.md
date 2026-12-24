@@ -106,6 +106,9 @@ pip install -r requirements.txt
 python tests/run_all.py        # 6 套回归，不启服务、与生产落盘物理隔离
 ```
 
+每次 push / PR 自动跑 **CI 出厂质检**（`.github/workflows/test.yml`，Python 3.10/3.11/3.12 矩阵）：
+语法编译 → 6 套回归 → 密钥泄露扫描 → 四副本与内嵌层一致性 + 运行态零入库。
+
 ## 诚实的限制声明
 
 - 免费模型**不保证 SLA**：随时可能收费、下线、改限流。本 skill 的价值是"自动跟上变化"，不是"保证永不故障"。

@@ -1,0 +1,41 @@
+name: CI · 出厂质检
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 准备隔离模型配置（CI 无用户 ~/.workbuddy/models.json）
+        run: |
+          mkdir -p ~/.workbuddy
+          cp templates/models.template.json ~/.workbuddy/models.json
+
+      - name: 语法编译检查
+        run: python -m compileall -q failover_router.py watchdog.py sentry.py scripts/ onboarding/ tests/
+
+      - name: 6 套回归（隔离生产落盘，不启服务）
+        run: python tests/run_all.py
+
+      - name: 密钥泄露扫描（tracked 文件）
+        run: python .github/scripts/secret_scan.py
+
+      - name: 四副本与内嵌层一致性
+        run: python .github/scripts/check_sync.py
