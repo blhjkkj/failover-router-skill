@@ -337,6 +337,10 @@ VENDOR_RATE_PROFILES = {
     "api.qnaigc.com":           {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
     "token.sensenova.cn":       {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
     "api.longcat.chat":         {"threshold": 3, "window": 120, "cooldown": 45, "half_open": 60},
+    # 🔴 2026-12-24 12:08 硅基流动 50602 TPM limit 属瞬时限速（实测 Qwen/Qwen3-8B 200/8.3s，
+    #   非账户欠费）：旧默认档 60s 冷却 + 半开失败续冷 120s 会把 4 条免费模型整厂锁太久。
+    #   温和档阈值 4/120s、冷却 30s、半开 30s，让 TPM 窗口过后快速回池。
+    "api.siliconflow.cn":       {"threshold": 4, "window": 120, "cooldown": 30, "half_open": 30},
 }
 DEFAULT_RATE_PROFILE = {"threshold": 3, "window": 180, "cooldown": 60, "half_open": 60}
 # host -> {"until": ts, "probe": mid|None}；只在限流厂商熔断期间存在
@@ -1693,9 +1697,14 @@ _PAID_GATE_LOGGED = {}   # 付费模型拦截日志去重（每模型只打一�
 #   格式：{ 模型id: 每日免费次数上限 }。官方限免可用 models.json "dailyFreeQuota" 覆盖。
 #   默认 150(官方)/300(免积分) 次/日（保守起点）；计数按自然日 0 点重置。
 OFFICIAL_FREE_QUOTA = {
-    # 商汤 token.sensenova.cn（厂商官方限免）
-    "sensenova-6.8-flash-lite": 150,
-    "sensenova-6.8-flash": 150,
+    # 商汤 token.sensenova.cn（厂商官方限免 = 60 万 token/日，非 150 次）
+    # 🔴 2026-12-24 12:08 校准：旧 150 次闸门在 10:09 就把两条 T0 主力摘除，
+    #   但 12:08 直连实测 sensenova-6.8-flash-lite 仍 200/0.9s（当日已成功 152 次）。
+    #   根因=拿「调用次数」硬卡「token 额度」，且白天多为短请求 → 提前白扔剩余额度。
+    #   放宽到 400 次（≈60 万 token ÷ 1.5k 均值，留余量），仍由 _promo_quota_factor
+    #   阶梯降权（<50%→1.0 / 50-70%→0.85 / 70-90%→0.5 / ≥90%→0.2）均匀分散防吃穿。
+    "sensenova-6.8-flash-lite": 400,
+    "sensenova-6.8-flash": 400,
     "glm-5.2": 150,
     "kimi-k3": 150,
     "deepseek-v4-flash": 150,
@@ -1716,10 +1725,12 @@ OFFICIAL_FREE_QUOTA = {
     #     剩余 3,142,434 / 5,000,000；而旧 120 次闸门在 09:31 就把模型摘除了
     #     （120 次仅耗 185.8 万 → 均值 15.5k token/次，闸门过保守白扔 63% 免费额度）。
     #     另有 798.83 万赠送 token（到期 2027-01-16）兜底，资源包用尽前不转按量。
-    #     → 放宽到 250 次/日（≈387 万 token，留 22% 缓冲）；阶梯降权仍会均匀分散。
+    #     → 12-24 10:05 先放宽到 250 次；12:08 直连实测仍 200/0.9s（当日已成功 250 次，
+    #       短请求远未吃穿 500 万 token + 798.83 万赠送 token）→ 校准到 400 次，
+    #       由 _promo_quota_factor 阶梯降权均匀分散。
     #   2.5：额度是「实名一次性 1000 万」，官方明示「资源包用尽后切换为按量计费」（¥2/M 入、¥8/M 出）
     #     → 只做底牌，闸门 40 次/日，即便误算也把按量暴露压在极低位。
-    "LongCat-2.6-Flash-Preview": 250,
+    "LongCat-2.6-Flash-Preview": 400,
     "LongCat-2.5": 40,
     # 🔴 2026-12-24 10:00 魔搭魔粒每日自动领取已接入（ModelScopeMoliDaily 每天 08:00，
     #   实测到账 daily_active 200 + aliyun_bindlogin 50 = 250 魔粒，24h 过期）。
