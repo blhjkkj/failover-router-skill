@@ -4148,6 +4148,13 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type="",
     #   复杂任务（多轮/tools/长系统提示）仍走 10s，避免长思考拖光预算
     _is_complex = bool(skip_weak and (len(messages) > MULTI_TURN_THRESHOLD
                                       or need_tools or total_len > LONG_DIALOG_THRESHOLD))
+    # 🔴 2026-12-25 12:35 根治 UnboundLocalError('forced')（今日 09:24/10:02/10:39/11:04
+    #   四次异常中断的直接元凶）：forced 原本只在候选循环体内赋值（原 4467 行），
+    #   当本轮候选池为空/全部冷却 → while 直接 break 没进循环体 → forced 未绑定 →
+    #   走到全灭等待激活的重发路径（原 4981 行 force_cffi=forced）→ 抛异常 →
+    #   请求线程崩溃、客户端连接被直接掐断 → WorkBuddy 显示「已中断」。
+    #   治法：循环前给默认值 + 重发路径按被选模型自行判定是否走 cffi。
+    forced = False
     while True:
         remain = deadline - time.time()
         # 🔴 2026-10-15 19:00 每轮重置超时为基础值（推理模型/旁路下限只作用于当轮 pick）
@@ -4976,9 +4983,12 @@ def dispatch(payload, excluded=None, deadline_override=None, task_type="",
                 #   model 写错 404/0.24s）。重发前必须按 _awake_pick 还原上游模型名。
                 _awake_payload["model"] = _awake_pick.get("upstreamId") or _awake_mid
                 _awake_payload["stream"] = False
+                # 🔴 2026-12-25：强制走 cffi 的判定必须按「本次重发的模型」算，
+                #   不能复用主循环里上一个（可能不存在的）picked 的 forced（见 while 前注释）
+                _awake_forced = _awake_mid in _cffi_forced
                 _awake_status, _awake_body, _awake_err = do_request(
                     _awake_pick, _awake_payload, False,
-                    timeout=_retry_to, precheck=True, force_cffi=forced)
+                    timeout=_retry_to, precheck=True, force_cffi=_awake_forced)
                 if _awake_err is None and 200 <= _awake_status < 300:
                     _awake_txt = ""
                     try:
@@ -5633,16 +5643,32 @@ class Handler(BaseHTTPRequestHandler):
                                 _er = _er or _e2
                             if _cc > 0 or _ht or _er:
                                 break
-                            if _rc > 0 and not _reasoning_hold:
+                            if _rc > 0:
                                 # 🔴 2026-10-17 仅 reasoning 信号 → 有界持有（不立即交付）：
                                 #   DeepSeek-V4-Flash 实证"思考帧发完即 EOF、content 0 字符"，
                                 #   旧逻辑 rc>0 即放行 → 客户端先收 200 再收空回复，用户必须重发。
                                 #   持有期等到：content/工具调用（放行）｜EOF（判 empty 无缝换人）｜
                                 #   静默 5s 或持有到期（慢思考保护，交付让泵流宽松超时接管）。
                                 #   持有窗同时受总预算 overall_deadline 约束，不超支。
-                                _reasoning_hold = True
-                                _peek_deadline = min(time.time() + REASONING_PEEK_HOLD_S,
-                                                     overall_deadline - 1)
+                                # 🔴 2026-12-25 12:35 根治「持续流式思考被误判 empty」：
+                                #   旧版只要出现一次 5s 读等待超时就把 _silence_started 置 True 且
+                                #   **永不复位** → 之后即便 reasoning 帧源源不断涌来，持有窗到点时
+                                #   仍按「_rc>0 且 _silence_started=True = 思考流中断(端点异常)」
+                                #   判 empty → sensenova-6.8-flash / -lite 被熔断 119s → 视觉池
+                                #   全灭（12-25 10:01/10:38/11:03 三连，日志「cc=0 rc=4146..5360
+                                #   data行=386 超时有字节无有效信号」实锤）。
+                                #   正解：静默态下又收到 reasoning 帧 = 流仍在推进 → 退出静默态，
+                                #   并从此刻重新起算持有窗（12s）——到期走「慢思考交付 pump 接管」
+                                #   而非判故障；真正断流的模型静默窗内无新帧，仍按 empty 换人。
+                                _recovered_from_silence = _silence_started
+                                _silence_started = False
+                                if not _reasoning_hold:
+                                    _reasoning_hold = True
+                                    _peek_deadline = min(time.time() + REASONING_PEEK_HOLD_S,
+                                                         overall_deadline - 1)
+                                elif _recovered_from_silence:
+                                    _peek_deadline = min(time.time() + REASONING_PEEK_HOLD_S,
+                                                         overall_deadline - 1)
                         # ---- peek 结论分类（统一出口）----
                         # 🔴 2026-10-17 16:40 交付条件（EOF 一律换人，静默分档）：
                         #   · _cc>0/_ht            ：有效内容/工具调用 → 放行
